@@ -41,8 +41,7 @@ export function QueueBar() {
           <a href="#conflicts">
             {conflicts === 1 ? '1 open conflict' : `${conflicts} open conflicts`}
           </a>
-          : changes from two devices overlap. The server kept both, and the lists show its
-          current value.
+          . Lists show the server's value until someone chooses.
         </p>
       )}
       {rejected > 0 && (

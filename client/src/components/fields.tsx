@@ -1,4 +1,7 @@
+import { useCallback, useMemo, useState } from 'react';
+import { readCoords } from '../domain/parse';
 import type { Coords } from '../domain/types';
+import { PinMap } from '../features/map/PinMap';
 
 interface SelectProps {
   label: string;
@@ -25,18 +28,34 @@ interface CoordsProps {
   coords: Coords | null;
 }
 
+/** Typed coordinates always work. The map is a second way to fill in the same two inputs. */
 export function CoordsFields({ legend, coords }: CoordsProps) {
+  const [lat, setLat] = useState(String(coords?.lat ?? ''));
+  const [lng, setLng] = useState(String(coords?.lng ?? ''));
+  const [showMap, setShowMap] = useState(false);
+  const picked = useMemo(() => readCoords(lat, lng), [lat, lng]);
+  const pick = useCallback((place: Coords) => {
+    setLat(String(place.lat));
+    setLng(String(place.lng));
+  }, []);
+
   return (
     <fieldset>
       <legend>{legend}</legend>
       <label>
         Latitude
-        <input name="lat" defaultValue={coords?.lat} />
+        <input name="lat" value={lat} onChange={(event) => setLat(event.target.value)} />
       </label>
       <label>
         Longitude
-        <input name="lng" defaultValue={coords?.lng} />
+        <input name="lng" value={lng} onChange={(event) => setLng(event.target.value)} />
       </label>
+      <div className="wide">
+        <button type="button" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
+          {showMap ? 'Hide map' : 'Choose on a map'}
+        </button>
+        {showMap && <PinMap label="Tap to set the coordinates" picked={picked} onPick={pick} />}
+      </div>
     </fieldset>
   );
 }

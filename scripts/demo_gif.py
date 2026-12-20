@@ -14,6 +14,8 @@ FRAMES = ROOT / "client/test-results/recording"
 OUTPUT = ROOT / "docs/demo.gif"
 PEOPLE = ("Maya", "Sam")
 WIDTH, HEIGHT, GAP, TOP = 480, 700, 12, 76
+# From client/src/styles.css. They cover few pixels, so the palette would leave them out.
+SMALL_COLORS = ("#a11212", "#8a0f0f", "#fdeeee", "#8a5300", "#6b4000", "#fff6e5")
 SHORTEST_MS = 120  # Faster changes are merged, to keep the file small.
 
 
@@ -47,9 +49,13 @@ def main() -> None:
     OUTPUT.parent.mkdir(exist_ok=True)
     # One palette from frames across the whole recording, so colors that appear late are in it.
     samples = images[:: max(1, len(images) // 10)]
-    montage = Image.new("RGB", (images[0].width, images[0].height * len(samples)))
+    montage = Image.new("RGB", (images[0].width, images[0].height * (len(samples) + 1)))
     for index, sample in enumerate(samples):
         montage.paste(sample, (0, index * sample.height))
+    for index, color in enumerate(SMALL_COLORS):
+        montage.paste(
+            color, (index * 100, len(samples) * images[0].height, index * 100 + 100, montage.height)
+        )
     palette = montage.quantize(128)
     images = [image.quantize(palette=palette, dither=Image.Dither.NONE) for image in images]
     images[0].save(

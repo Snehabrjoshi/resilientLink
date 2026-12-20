@@ -119,3 +119,22 @@ dialog {
   color: inherit;
 }
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
+
+.wide { grid-column: 1 / -1; display: grid; gap: 0.5rem; justify-items: start; }
+/* Isolated, because Leaflet's own layers would otherwise cover the status bar. */
+.map { width: 100%; height: min(28rem, 60vh); border: 1px solid var(--line); isolation: isolate; }
+.wide .map { height: 16rem; cursor: crosshair; }
+.map ul { margin: 0; padding-left: 1rem; }
+.pin {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  outline: 1px solid var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+.pin-request { border-radius: 50% 50% 0 50%; outline: 0; box-shadow: 0 0 0 1px var(--ink); background: #a11212; }
+.pin-supply { border-radius: 0.25rem 0.25rem 0.25rem 0; background: var(--navy); }
+.pin-picked { border-radius: 50%; background: #d97800; color: var(--ink); }

@@ -97,12 +97,19 @@ function coords(form: FormData, errors: string[]): Coords | null {
   const rawLng = text(form, 'lng');
   if (!rawLat && !rawLng) return null;
 
-  const lat = Number(rawLat);
-  const lng = Number(rawLng);
+  const place = readCoords(rawLat, rawLng);
   if (!rawLat || !rawLng) {
     errors.push('Enter both latitude and longitude, or leave both empty.');
-  } else if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) {
+  } else if (!place) {
     errors.push('Latitude must be from -90 to 90, and longitude from -180 to 180.');
   }
-  return { lat, lng };
+  return place;
+}
+
+/** Null unless both are numbers in range. */
+export function readCoords(rawLat: string, rawLng: string): Coords | null {
+  if (!rawLat.trim() || !rawLng.trim()) return null;
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }

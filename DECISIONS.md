@@ -150,3 +150,10 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Alternative:** Store the authors on each conflict row and send them through the feed.
 - **Better when:** Conflicts must be explained in full while offline. Here resolving needs a connection anyway.
 - **Code:** `explainConflict` and `describeEnding` in [history.ts](client/src/domain/history.ts), `useAudit` in [useAudit.ts](client/src/components/useAudit.ts)
+
+## 22. Typed coordinates first, and a map on top
+- **Decision:** The map fills in the same two inputs a person can type in. Pins are drawn from local data, and map pictures are never downloaded in advance.
+- **Reason:** Map pictures need a connection, and OpenStreetMap does not allow bulk downloads. Typing coordinates and seeing pins must not depend on them.
+- **Alternative:** Bundle an offline map of one region.
+- **Better when:** The area is known in advance and a tile source allows it.
+- **Code:** `CoordsFields` in [fields.tsx](client/src/components/fields.tsx), [PinMap.tsx](client/src/features/map/PinMap.tsx)

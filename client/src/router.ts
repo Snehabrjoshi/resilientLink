@@ -3,7 +3,7 @@ import type { Entity } from './domain/types';
 
 /** The address after the #, so links, the back button and a reload all work offline. */
 export type Route =
-  | { page: 'requests' | 'supplies' | 'conflicts' | 'rejected' }
+  | { page: 'requests' | 'supplies' | 'map' | 'conflicts' | 'rejected' }
   | { page: 'conflict'; id: string }
   | { page: 'history'; entity: Entity; id: string };
 
@@ -16,7 +16,7 @@ export function parseRoute(hash: string): Route {
   if (page === 'history' && (first === 'request' || first === 'supply') && second) {
     return { page: 'history', entity: first, id: second };
   }
-  if (page === 'supplies' || page === 'conflicts' || page === 'rejected') {
+  if (page === 'supplies' || page === 'map' || page === 'conflicts' || page === 'rejected') {
     return { page };
   }
   return { page: 'requests' };

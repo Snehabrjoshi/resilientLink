@@ -6,13 +6,19 @@ import { getIdentity } from './db/identity';
 import { HistoryScreen } from './features/audit/HistoryScreen';
 import { ConflictList } from './features/conflicts/ConflictList';
 import { ConflictScreen } from './features/conflicts/ConflictScreen';
+import { MapScreen } from './features/map/MapScreen';
 import { RejectedList } from './features/rejected/RejectedList';
 import { RequestList } from './features/requests/RequestList';
 import { SupplyList } from './features/supplies/SupplyList';
 import { useRoute, type Route } from './router';
 import { startSyncing } from './sync/loop';
 
-const PAGES = { requests: 'Requests', supplies: 'Supplies', conflicts: 'Conflicts' } as const;
+const PAGES = {
+  requests: 'Requests',
+  supplies: 'Supplies',
+  map: 'Map',
+  conflicts: 'Conflicts',
+} as const;
 
 export function App() {
   const identity = useLiveQuery(getIdentity);
@@ -55,6 +61,8 @@ function CurrentPage({ route }: { route: Route }) {
       return <RequestList />;
     case 'supplies':
       return <SupplyList />;
+    case 'map':
+      return <MapScreen />;
     case 'conflicts':
       return <ConflictList />;
     case 'conflict':

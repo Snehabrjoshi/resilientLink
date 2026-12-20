@@ -19,13 +19,13 @@ The main evidence is a randomized suite. In each trial, three simulated clients 
 | Command | Result |
 |---|---|
 | `make partition` | **200 of 200 trials passed.** All 200 had at least one conflict, 197 had a resolution that was accepted, and 187 had one that was correctly refused (409) because the data had moved on |
-| `make mutation-check` | **4 of 4 broken variants were caught**, each in some of 40 trials. The unbroken code passes the same 40 |
+| `make mutation-check` | **4 of 4 broken variants were caught**, by the invariant that describes the damage. The unbroken code passes the same 40 trials |
 | `make test` | 119 server tests and 53 client tests passed |
-| `make e2e` | 10 browser tests passed, against the production build |
+| `make e2e` | 11 browser tests passed, against the production build |
 
-The broken variants show that the suite can fail: no idempotency check (duplicates in 30 of 40 trials), quantity as last write wins (blind overwrites in 37), no version check (37), and a client that claims to have seen a value it was hiding (8).
+The broken variants show that the suite can fail. They are: no idempotency check, quantity as last write wins, no version check, and a client that claims to have seen a value it was hiding.
 
-The trials are seeded, so the same numbers appear each time. `make partition TRIAL=17` repeats a single trial.
+The trials are seeded, so they are the same every time. `make partition TRIAL=17` repeats a single one.
 
 ## Demo
 
@@ -44,7 +44,7 @@ make demo       # the production build, at http://127.0.0.1:4173
 
 To play two people, use two **separate browser profiles**, or one normal and one private window. Two ordinary windows share their storage and act as one device.
 
-`make verify` runs every check. It uses its own databases, ports and build folder, so it can run while the demo is open. If port 5433 is taken, set `DB_PORT` for every command, for example `DB_PORT=5434 make verify`.
+`make verify` runs every check. It uses its own databases, ports and build folder, so it does not touch the demo's data. If port 5433 is taken, set `DB_PORT` for every command, for example `DB_PORT=5434 make verify`.
 
 ## How sync works
 
@@ -103,6 +103,7 @@ Until someone resolves a conflict, the record keeps the server's value.
 - **The browser tests run only in Chromium.** Safari and Firefox are untested.
 
 **In the browser**
+- **The map may be blank offline.** Its pictures come from OpenStreetMap. Pins, records and typed coordinates still work.
 - **Unsynced changes exist in one browser only.** Clearing its site data loses them. The app asks the browser to keep them, which it may refuse.
 - **A power cut can lose the last moments.** A form closes once IndexedDB reports the write as committed. By default, Chrome reports that before the data is certain to be on the disk.
 
