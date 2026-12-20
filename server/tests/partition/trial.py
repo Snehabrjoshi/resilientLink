@@ -67,6 +67,8 @@ class Trial:
         for _ in range(self.rng.randint(40, 80)):
             self.step(self.rng.choice(self.clients))
         self.reconnect()
+        self.work_through_conflicts()
+        self.reconnect()
 
     def step(self, client: SimClient) -> None:
         actions = {
@@ -96,6 +98,14 @@ class Trial:
             if not any(client.queue or client.waiting_resolution for client in self.clients):
                 return
         raise Stuck(NEVER_EMPTIED)
+
+    def work_through_conflicts(self) -> None:
+        """Everyone is online and resolving at once, while edits still arrive. During the
+        random steps few people have an empty queue, so few resolutions are tried there."""
+        actions = [self.resolve, self.sync, self.edit]
+        for _ in range(self.rng.randint(5, 15)):
+            (action,) = self.rng.choices(actions, weights=[8, 2, 1])
+            action(self.rng.choice(self.clients))
 
     # --- Actions ---
 

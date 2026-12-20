@@ -29,6 +29,11 @@ def test_trial(
     violations = find_violations(trial.clients, trial.stats)
     totals.update(trial.stats)
     totals["trials"] += 1
+    happened = {name for name, count in trial.stats.items() if count}
+    conflicted = any(name.startswith("conflicts ") for name in happened)
+    totals["trials with a conflict"] += conflicted
+    totals["trials with an accepted resolution"] += "resolutions accepted" in happened
+    totals["trials with a 409"] += "resolutions refused with 409" in happened
     assert not violations, "\n".join([repeat, *(f"{name}: {what}" for name, what in violations)])
 
 
@@ -54,6 +59,13 @@ def test_the_trials_reached_every_case(totals: Counter[str]):
         "quantity edits hiding another device's newer quantity",
     ):
         assert totals[case] > 0, f"no trial reached: {case}"
+    # Counts of events can hide that a few trials did all the work.
+    for case in (
+        "trials with a conflict",
+        "trials with an accepted resolution",
+        "trials with a 409",
+    ):
+        assert totals[case] > TRIALS / 2, f"only {totals[case]} {case}"
 
 
 def test_a_seed_always_gives_the_same_trial(server: httpx.Client, monkeypatch: pytest.MonkeyPatch):

@@ -7,6 +7,7 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** An offline volunteer needs an id immediately. When a response is lost, the client resends the same `op_id` and the server returns the stored result.
 - **Alternative:** Server ids with temporary local ids, which need remapping.
 - **Better when:** Clients are nearly always online, or ids must be short and sequential.
+- **Detail:** A form closes only once the queued operation is committed in IndexedDB, not when the write is requested. Until then Escape and Cancel do nothing, because the form is where a failed save is reported. See `submit` in [RecordForm.tsx](client/src/components/RecordForm.tsx) and [saving.spec.ts](client/e2e/saving.spec.ts).
 - **Code:** `enqueue` and `createRecord` in [records.ts](client/src/db/records.ts); `stored_result` and `process` in [engine.py](server/app/sync/engine.py)
 
 ## 2. Operation log, not full-state sync

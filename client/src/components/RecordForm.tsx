@@ -37,8 +37,21 @@ export function RecordForm<T>({ title, parse, save, onClose, children }: Props<T
     }
   }
 
+  /** The browser closed the dialog, which Escape can do even when the cancel is prevented. */
+  function closedByBrowser() {
+    if (dialog.current?.open !== false) return; // Closed by the effect above.
+    if (saving) dialog.current.showModal();
+    else onClose();
+  }
+
   return (
-    <dialog ref={dialog} aria-labelledby="form-title" onCancel={onClose}>
+    <dialog
+      ref={dialog}
+      aria-labelledby="form-title"
+      // Until the write finishes, it can still fail, and the form is where the error goes.
+      onCancel={(event) => saving && event.preventDefault()}
+      onClose={closedByBrowser}
+    >
       <h2 id="form-title">{title}</h2>
       <form onSubmit={submit} noValidate>
         {children}
@@ -53,7 +66,7 @@ export function RecordForm<T>({ title, parse, save, onClose, children }: Props<T
           <button type="submit" className="primary" disabled={saving}>
             Save
           </button>
-          <button type="button" onClick={onClose}>
+          <button type="button" disabled={saving} onClick={onClose}>
             Cancel
           </button>
         </div>
