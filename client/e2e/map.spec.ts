@@ -67,3 +67,90 @@ test('the map picks coordinates and shows both kinds of pin, without its picture
     await app.close();
   }
 });
+
+test('a pin can be opened, read and closed with only a keyboard', async ({ page }) => {
+  const app = await preview({ preview: { port: APP_PORT } });
+  try {
+    await page.route(TILES, (route) => route.abort());
+    await page.goto('/');
+    await page.getByLabel('Your name').fill('Maya');
+    await page.getByRole('button', { name: 'Start logging' }).click();
+    await page.getByRole('button', { name: 'Supplies' }).click();
+    for (const [name, latitude] of [['Beds', '33.5'], ['Cots', '33.4']]) {
+      await page.getByRole('button', { name: 'New supply' }).click();
+      await page.getByLabel('Name').fill(name!);
+      await page.getByLabel('Unit').fill('items');
+      await page.getByLabel('Quantity left').fill('40');
+      await page.getByLabel('Latitude').fill(latitude!);
+      await page.getByLabel('Longitude').fill('-112');
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+    }
+    await page.getByRole('button', { name: 'Map', exact: true }).click();
+    const map = page.getByRole('region', { name: 'Map of requests and supplies' });
+    const beds = map.getByRole('button', { name: /^Supply: Beds/ });
+    const cots = map.getByRole('button', { name: /^Supply: Cots/ });
+    const popup = map.getByRole('dialog');
+    await expect(map.locator('.pin')).toHaveCount(2);
+
+    // From here on, only keys. Everything is reached with Tab, as a person would.
+    for (let presses = 0; presses < 20; presses++) {
+      if (await map.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expect(map).toBeFocused();
+    await page.keyboard.press('Tab');
+    const first = (await beds.evaluate((pin) => pin === document.activeElement)) ? beds : cots;
+    const second = first === beds ? cots : beds;
+    await expect(first).toBeFocused();
+    await expect(first).toHaveCSS('outline-width', '3px'); // It shows that it has focus.
+
+    for (const open of ['Enter', 'Space']) {
+      await page.keyboard.press(open);
+      await expect(popup).toBeFocused();
+      await expect(popup).toContainText('40 items');
+      await page.keyboard.press('Escape');
+      await expect(popup).toHaveCount(0);
+      await expect(first).toBeFocused();
+    }
+
+    // The next Tab goes on from that pin, and the popup's own button works too.
+    await page.keyboard.press('Tab');
+    await expect(second).toBeFocused();
+    for (const close of ['Enter', 'Space']) {
+      await page.keyboard.press('Enter');
+      await expect(popup).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(popup.getByRole('button', { name: 'Close popup' })).toBeFocused();
+      await page.keyboard.press(close);
+      await expect(popup).toHaveCount(0);
+      await expect(second).toBeFocused();
+    }
+
+    // The records can change while someone is reading. The other tab shares this storage.
+    const other = await page.context().newPage();
+    await other.goto('/');
+    await other.getByRole('button', { name: 'Supplies' }).click();
+    await page.keyboard.press('Enter');
+    await expect(popup).toBeFocused();
+    for (const name of ['Beds', 'Cots']) {
+      await other.getByRole('button', { name: `Edit ${name}` }).click();
+      await other.getByLabel('Quantity left').fill('35');
+      await other.getByRole('button', { name: 'Save' }).click();
+    }
+    await expect(popup).toContainText('35 items');
+    await expect(popup).toBeFocused();
+
+    // If the pin goes away, the map has focus, not the top of the page.
+    for (const name of ['Beds', 'Cots']) {
+      await other.getByRole('button', { name: `Edit ${name}` }).click();
+      await other.getByLabel('Latitude').fill('');
+      await other.getByLabel('Longitude').fill('');
+      await other.getByRole('button', { name: 'Save' }).click();
+    }
+    await expect(popup).toHaveCount(0);
+    await expect(map).toBeFocused();
+  } finally {
+    await app.close();
+  }
+});

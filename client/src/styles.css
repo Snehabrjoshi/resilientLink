@@ -138,3 +138,5 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .pin-request { border-radius: 50% 50% 0 50%; outline: 0; box-shadow: 0 0 0 1px var(--ink); background: #a11212; }
 .pin-supply { border-radius: 0.25rem 0.25rem 0.25rem 0; background: var(--navy); }
 .pin-picked { border-radius: 50%; background: #d97800; color: var(--ink); }
+/* Again, because the outlines above would otherwise hide which pin has focus. */
+.pin:focus-visible { outline: 3px solid #d97800; outline-offset: 2px; }

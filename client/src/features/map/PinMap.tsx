@@ -3,6 +3,8 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import type { Coords, Entity } from '../../domain/types';
 
+const KIND: Record<Entity, string> = { request: 'Request', supply: 'Supply' };
+
 /** The letter and the shape differ, not only the color. */
 const ICONS: Record<Entity, L.DivIcon> = {
   // Each sits on its own side of the point, so a request and a supply in one place both show.
@@ -41,9 +43,12 @@ export function PinMap({ label, pins, picked, onPick }: Props) {
   const [map, setMap] = useState<L.Map | null>(null);
   const [tilesMissing, setTilesMissing] = useState(false);
   const hasMoved = useRef(false);
+  const markers = useRef(new Map<string, L.Marker>());
 
   useEffect(() => {
+    const shown = markers.current;
     const created = L.map(container.current!).setView([20, 0], 2);
+    created.getContainer().addEventListener('keydown', (event) => onKey(created, event));
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution:
@@ -55,6 +60,7 @@ export function PinMap({ label, pins, picked, onPick }: Props) {
     setMap(created);
     return () => {
       created.remove();
+      shown.clear();
       setMap(null);
     };
   }, []);
@@ -73,16 +79,12 @@ export function PinMap({ label, pins, picked, onPick }: Props) {
   }, [map, onPick]);
 
   useEffect(() => {
+    if (map) showPins(map, markers.current, pins ?? []);
+  }, [map, pins]);
+
+  useEffect(() => {
     if (!map) return;
     const layer = L.layerGroup().addTo(map);
-    for (const { entity, coords, labels } of pins ?? []) {
-      // Text nodes, never HTML: the labels hold whatever other people typed.
-      const popup = document.createElement('ul');
-      for (const text of labels) popup.appendChild(document.createElement('li')).textContent = text;
-      L.marker(coords, { icon: ICONS[entity], title: labels.join('; '), alt: labels.join('; ') })
-        .bindPopup(popup)
-        .addTo(layer);
-    }
     if (picked) L.marker(picked, { icon: PICKED, interactive: false, keyboard: false }).addTo(layer);
 
     // Only the first time, so a sync does not move the map while someone is using it.
@@ -107,3 +109,68 @@ export function PinMap({ label, pins, picked, onPick }: Props) {
     </>
   );
 }
+
+/** Leaflet opens pins with Enter, but only closes a popup if the map itself has focus, and
+ * its buttons, which are links or plain elements, do not react to Space. */
+function onKey(map: L.Map, event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    map.closePopup();
+  } else if (event.key === ' ' && event.target instanceof HTMLElement) {
+    if (event.target.getAttribute('role') !== 'button') return;
+    event.preventDefault(); // Or the page scrolls.
+    event.target.click();
+  }
+}
+
+/** Changes only the pins that differ, so a sync does not close a popup someone is reading. */
+function showPins(map: L.Map, shown: Map<string, L.Marker>, pins: Pin[]) {
+  const wanted = new Map(
+    pins.map((pin) => [`${pin.entity} ${pin.coords.lat},${pin.coords.lng}`, pin]),
+  );
+  for (const [place, marker] of shown) {
+    if (wanted.has(place)) continue;
+    const hadFocus = marker.getElement() === document.activeElement;
+    marker.remove();
+    shown.delete(place);
+    if (hadFocus) map.getContainer().focus();
+  }
+  for (const [place, pin] of wanted) {
+    const marker = shown.get(place) ?? addPin(map, pin);
+    shown.set(place, marker);
+    describe(marker, pin);
+  }
+}
+
+/** Focus moves into the popup when it opens, and back to the pin when it closes. */
+function addPin(map: L.Map, { entity, coords }: Pin): L.Marker {
+  const popup = L.popup();
+  return L.marker(coords, { icon: ICONS[entity] })
+    .bindPopup(popup)
+    .on('popupopen', ({ target }: L.LeafletEvent) => {
+      const element = popup.getElement()!;
+      element.setAttribute('role', 'dialog');
+      element.setAttribute('aria-label', nameOf(target as L.Marker));
+      element.tabIndex = -1;
+      element.focus({ preventScroll: true }); // Leaflet moves the map to show the popup.
+    })
+    .on('popupclose', ({ target }: L.LeafletEvent) => {
+      if (!popup.getElement()?.contains(document.activeElement)) return;
+      // The pin is gone if its record was deleted or moved meanwhile.
+      ((target as L.Marker).getElement() ?? map.getContainer()).focus();
+    })
+    .addTo(map);
+}
+
+function describe(marker: L.Marker, { entity, labels }: Pin) {
+  const name = `${KIND[entity]}: ${labels.join('; ')}`;
+  if (nameOf(marker) === name) return;
+  marker.getElement()!.setAttribute('aria-label', name);
+  marker.getElement()!.title = name;
+  // Text nodes, never HTML: the labels hold whatever other people typed.
+  const list = document.createElement('ul');
+  for (const text of labels) list.appendChild(document.createElement('li')).textContent = text;
+  marker.setPopupContent(list);
+  marker.getPopup()?.getElement()?.setAttribute('aria-label', name);
+}
+
+const nameOf = (marker: L.Marker) => marker.getElement()?.getAttribute('aria-label') ?? '';
