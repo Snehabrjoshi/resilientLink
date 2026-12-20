@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRequest, parseSupply } from '../src/domain/parse';
+import { parseField, parseRequest, parseSupply } from '../src/domain/parse';
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -55,5 +55,24 @@ describe('parseSupply', () => {
 
   it('requires a name, a unit and a quantity', () => {
     expect(parseSupply(form({}))).toMatchObject({ ok: false, errors: { length: 3 } });
+  });
+});
+
+describe('parseField', () => {
+  it('reads every field that can be in conflict', () => {
+    const values = { ...request, quantity_available: '7', assigned_to: '', lat: '1', lng: '2' };
+    const read = (field: string) => parseField(field, form(values));
+    expect(read('quantity_available')).toEqual({ ok: true, fields: 7 });
+    expect(read('people_count')).toEqual({ ok: true, fields: 4 });
+    expect(read('urgency')).toEqual({ ok: true, fields: 'high' });
+    expect(read('status')).toEqual({ ok: true, fields: 'open' });
+    expect(read('kind')).toEqual({ ok: true, fields: 'food' });
+    expect(read('assigned_to')).toEqual({ ok: true, fields: null });
+    expect(read('coords')).toEqual({ ok: true, fields: { lat: 1, lng: 2 } });
+  });
+
+  it('refuses an invalid value, and a field without an input', () => {
+    expect(parseField('quantity_available', form({ quantity_available: '-1' }))?.ok).toBe(false);
+    expect(parseField('deleted', form({}))).toBeNull();
   });
 });

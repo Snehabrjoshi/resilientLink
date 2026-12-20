@@ -90,3 +90,29 @@ export interface Conflict {
   created_at: string;
   resolved_at: string | null;
 }
+
+/** One row of the server's log, as the audit endpoint returns it. */
+export interface AuditOperation {
+  op_id: string;
+  type: Operation['type'] | 'resolve';
+  actor: string;
+  device_id: string;
+  base_version: number;
+  /** The device's own clock. Null for a resolution, which is made online. */
+  created_at: string | null;
+  received_at: string;
+  payload: Record<string, unknown>;
+  outcome: 'applied' | 'partial' | 'conflicted' | 'rejected';
+  reason: string | null;
+  field_changes: Record<string, { from: unknown; to: unknown }>;
+  /** Null if the record did not change. */
+  result_version: number | null;
+  conflict_ids: string[];
+  resolves_conflict_id: string | null;
+}
+
+/** Everything the server knows about one record, oldest first. */
+export interface Audit {
+  operations: AuditOperation[];
+  conflicts: Conflict[];
+}

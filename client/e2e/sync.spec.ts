@@ -1,18 +1,8 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { preview } from 'vite';
 import { APP_PORT } from '../playwright.config';
 import { openConflicts, startApi, stopApi } from './api';
-
-/** A separate context has its own storage, so it is a separate device. */
-async function openAs(browser: Browser, name: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto('/');
-  await page.getByLabel('Your name').fill(name);
-  await page.getByRole('button', { name: 'Start logging' }).click();
-  await page.getByRole('button', { name: 'Supplies' }).click();
-  await expect(page.getByRole('status')).toHaveText('Online · No changes waiting to sync');
-  return page;
-}
+import { openAs, status } from './people';
 
 async function setCots(page: Page, quantity: number) {
   await page.getByRole('button', { name: 'Edit Cots' }).click();
@@ -21,7 +11,6 @@ async function setCots(page: Page, quantity: number) {
 }
 
 const cots = (page: Page) => page.getByRole('listitem').filter({ hasText: 'cots left' });
-const status = (page: Page) => page.getByRole('status');
 
 test('two devices sync, conflict on a quantity, and recover from a stopped server', async ({
   browser,

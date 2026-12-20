@@ -25,7 +25,7 @@ header {
   color: #fff;
 }
 .brand { font-weight: 700; }
-nav { display: flex; gap: 0.5rem; margin-left: auto; }
+nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 nav button { background: transparent; color: #fff; border-color: transparent; }
 nav button[aria-current] { border-color: #fff; text-decoration: underline; }
 
@@ -63,10 +63,26 @@ main { display: grid; gap: 1rem; }
   color: #6b4000;
   font-size: 0.9rem;
 }
+.conflict {
+  justify-self: start;
+  padding: 0.25rem 0.5rem;
+  border: 2px solid #a11212;
+  border-radius: 0.25rem;
+  background: #fdeeee;
+  color: #8a0f0f;
+  font-weight: 600;
+}
+.card ul { margin: 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
+.versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 0; }
+.versions dd { display: grid; margin: 0; overflow-wrap: anywhere; }
+.versions dd strong { font-size: 1.25rem; }
+#blocked { font-weight: 600; }
+#blocked:empty { display: none; }
 .notes { white-space: pre-wrap; }
-.actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+a { color: #1a4f80; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 
-button, input, select, textarea {
+button, .button, input, select, textarea {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
@@ -76,6 +92,7 @@ button, input, select, textarea {
   font: inherit;
 }
 button { cursor: pointer; }
+.button { display: inline-block; text-decoration: none; }
 button:disabled { cursor: default; opacity: 0.6; }
 .primary { background: var(--navy); border-color: var(--navy); color: #fff; }
 input[readonly] { background: var(--page); }

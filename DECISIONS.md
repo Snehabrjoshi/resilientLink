@@ -101,7 +101,7 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** It prevents conflicts about conflicts.
 - **Alternative:** Queue resolutions offline like any other operation.
 - **Better when:** Field teams without any connection must settle disputes themselves.
-- **Code:** `resolve` in [resolution.py](server/app/sync/resolution.py). The screen that enforces the empty queue is part of M3.
+- **Code:** `resolve` in [resolution.py](server/app/sync/resolution.py); `blocked` in [ConflictScreen.tsx](client/src/features/conflicts/ConflictScreen.tsx) enforces the connection and the empty queue
 
 ## 15. No authentication
 - **Decision:** Names are unverified labels.
@@ -136,3 +136,17 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Alternative:** Check `base_version` alone, which tests the server but assumes the client is correct.
 - **Better when:** Never for this claim, because the claim is about what a person saw.
 - **Code:** `look` in [client.py](server/tests/partition/client.py), `check_log` in [invariants.py](server/tests/partition/invariants.py), and the last test in [test_mutations.py](server/tests/partition/test_mutations.py)
+
+## 20. The conflict screen freezes what it shows
+- **Decision:** An open conflict screen keeps the values it opened with. If a sync changes them, the buttons are disabled until the person asks for the latest values.
+- **Reason:** Entry 16 makes the server refuse a choice about values that were not on screen. If the screen updated itself, a 5 could become a 3 just before a click, and the request would correctly describe a choice nobody made.
+- **Alternative:** Update the screen live.
+- **Better when:** The values are only being watched, not decided on. The history screen does update live.
+- **Code:** `ConflictScreen` in [ConflictScreen.tsx](client/src/features/conflicts/ConflictScreen.tsx), `useResolve` in [useResolve.ts](client/src/features/conflicts/useResolve.ts), and the first test in [conflicts.spec.ts](client/e2e/conflicts.spec.ts)
+
+## 21. The log says who wrote each value
+- **Decision:** The conflict screen and the history are worked out from `GET /audit`, by pure functions in the client.
+- **Reason:** The log already holds every author and value. A conflict row names the writer from when the conflict began, and the field can change again while it is open.
+- **Alternative:** Store the authors on each conflict row and send them through the feed.
+- **Better when:** Conflicts must be explained in full while offline. Here resolving needs a connection anyway.
+- **Code:** `explainConflict` and `describeEnding` in [history.ts](client/src/domain/history.ts), `useAudit` in [useAudit.ts](client/src/components/useAudit.ts)

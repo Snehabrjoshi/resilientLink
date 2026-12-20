@@ -37,6 +37,36 @@ export function parseSupply(form: FormData): Parsed<SupplyFields> {
   return errors.length ? { ok: false, errors } : { ok: true, fields };
 }
 
+/** One field on its own, for a conflict resolved with another value. Null if it has no input. */
+export function parseField(field: string, form: FormData): Parsed<unknown> | null {
+  const errors: string[] = [];
+  const value = fieldValue(field, form, errors);
+  if (value === undefined) return null;
+  return errors.length ? { ok: false, errors } : { ok: true, fields: value };
+}
+
+/** Only the fields that can be in conflict: the others are last to sync wins. */
+function fieldValue(field: string, form: FormData, errors: string[]): unknown {
+  switch (field) {
+    case 'quantity_available':
+      return wholeNumber(form, field, 'Quantity left', 0, errors);
+    case 'people_count':
+      return wholeNumber(form, field, 'Number of people', 1, errors);
+    case 'kind':
+      return choice(form, field, KINDS);
+    case 'urgency':
+      return choice(form, field, URGENCIES);
+    case 'status':
+      return choice(form, field, STATUSES);
+    case 'assigned_to':
+      return text(form, field) || null;
+    case 'coords':
+      return coords(form, errors);
+    default:
+      return undefined;
+  }
+}
+
 function text(form: FormData, name: string): string {
   return String(form.get(name) ?? '').trim();
 }

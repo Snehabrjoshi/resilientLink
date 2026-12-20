@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { RecordCard } from '../../components/RecordCard';
+import { listOpenConflicts } from '../../db/conflicts';
 import { deleteRecord, listRecords } from '../../db/records';
 import type { RecordView } from '../../domain/view';
 import { SupplyForm } from './SupplyForm';
 
 export function SupplyList() {
   const views = useLiveQuery(() => listRecords('supply'));
+  const conflicts = useLiveQuery(listOpenConflicts) ?? [];
   const [editing, setEditing] = useState<RecordView<'supply'> | 'new' | null>(null);
   if (!views) return null;
 
@@ -24,9 +26,11 @@ export function SupplyList() {
         {views.map((view) => (
           <RecordCard
             key={view.record.id}
+            entity="supply"
             title={view.record.name}
             record={view.record}
             pendingCount={view.pendingCount}
+            conflicts={conflicts}
             onEdit={() => setEditing(view)}
             onDelete={() => deleteRecord('supply', view)}
           >

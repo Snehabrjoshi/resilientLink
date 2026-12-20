@@ -3,7 +3,11 @@ import { syncLoop, type SyncResult } from '../sync/loop';
 
 export function useSyncStatus() {
   const { lastResult, syncing } = useSyncExternalStore(syncLoop.subscribe, syncLoop.getStatus);
-  return { label: connectionLabel(lastResult, navigator.onLine), syncing };
+  return {
+    label: connectionLabel(lastResult, navigator.onLine),
+    online: lastResult === 'succeeded',
+    syncing,
+  };
 }
 
 /**

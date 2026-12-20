@@ -18,7 +18,7 @@ export async function startApi({ reset }: { reset: boolean }): Promise<ChildProc
 }
 
 export async function stopApi(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null) return;
+  if (child.exitCode !== null || child.signalCode !== null) return;
   child.kill();
   await once(child, 'exit');
 }

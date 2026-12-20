@@ -3,7 +3,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 // The API is reached through Vite in development and preview, so no CORS setup is needed.
-const proxy = { '/sync': process.env.API_URL ?? 'http://127.0.0.1:8000' };
+const api = process.env.API_URL ?? 'http://127.0.0.1:8000';
+const proxy = { '/sync': api, '/conflicts': api, '/audit': api };
 
 export default defineConfig({
   plugins: [

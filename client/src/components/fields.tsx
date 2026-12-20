@@ -20,6 +20,27 @@ export function SelectField({ label, name, options, defaultValue }: SelectProps)
   );
 }
 
+interface CoordsProps {
+  legend: string;
+  coords: Coords | null;
+}
+
+export function CoordsFields({ legend, coords }: CoordsProps) {
+  return (
+    <fieldset>
+      <legend>{legend}</legend>
+      <label>
+        Latitude
+        <input name="lat" defaultValue={coords?.lat} />
+      </label>
+      <label>
+        Longitude
+        <input name="lng" defaultValue={coords?.lng} />
+      </label>
+    </fieldset>
+  );
+}
+
 interface PlaceProps {
   record?: { location_text: string; coords: Coords | null; notes: string };
 }
@@ -32,17 +53,7 @@ export function PlaceAndNotesFields({ record }: PlaceProps) {
         Location
         <input name="location_text" defaultValue={record?.location_text} />
       </label>
-      <fieldset>
-        <legend>Coordinates (optional)</legend>
-        <label>
-          Latitude
-          <input name="lat" defaultValue={record?.coords?.lat} />
-        </label>
-        <label>
-          Longitude
-          <input name="lng" defaultValue={record?.coords?.lng} />
-        </label>
-      </fieldset>
+      <CoordsFields legend="Coordinates (optional)" coords={record?.coords ?? null} />
       <label>
         Notes
         <textarea name="notes" rows={3} defaultValue={record?.notes} />

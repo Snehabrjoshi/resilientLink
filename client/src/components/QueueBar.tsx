@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { getSyncState } from '../db/sync';
+import { fieldLabel } from '../domain/format';
 import { syncLoop } from '../sync/loop';
 import { useSyncStatus } from './useSyncStatus';
 
@@ -37,17 +38,19 @@ export function QueueBar() {
       </p>
       {conflicts > 0 && (
         <p>
-          <strong>
+          <a href="#conflicts">
             {conflicts === 1 ? '1 open conflict' : `${conflicts} open conflicts`}
-          </strong>
+          </a>
           : changes from two devices overlap. The server kept both, and the lists show its
           current value.
         </p>
       )}
       {rejected > 0 && (
         <p>
-          <strong>{rejected === 1 ? '1 change was' : `${rejected} changes were`} rejected</strong> by
-          the server and not applied.
+          <a href="#rejected">
+            {rejected === 1 ? '1 change was' : `${rejected} changes were`} rejected
+          </a>{' '}
+          by the server and not applied.
         </p>
       )}
       {ops.length > 0 && (
@@ -57,7 +60,7 @@ export function QueueBar() {
             {ops.map((op) => (
               <li key={op.op_id}>
                 {ACTIONS[op.type]} a {op.entity}
-                {op.type === 'update' && `: ${Object.keys(op.payload).join(', ').replaceAll('_', ' ')}`}{' '}
+                {op.type === 'update' && `: ${Object.keys(op.payload).map(fieldLabel).join(', ')}`}{' '}
                 <time dateTime={op.created_at}>{new Date(op.created_at).toLocaleString()}</time>
               </li>
             ))}
