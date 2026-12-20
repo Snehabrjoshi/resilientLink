@@ -18,7 +18,7 @@ The main evidence is a randomized suite. In each trial, three simulated clients 
 
 | Command | Result |
 |---|---|
-| `make partition` | **200 of 200 trials passed.** All 200 had at least one conflict, 197 had a resolution that was accepted, and 187 had one that was correctly refused (409) because the data had moved on |
+| `make partition` | **200 of 200 trials passed.** All 200 had at least one conflict, 195 had a resolution that was accepted, and 192 had one that was correctly refused (409) because the data had moved on |
 | `make mutation-check` | **4 of 4 broken variants were caught**, by the invariant that describes the damage. The unbroken code passes the same 40 trials |
 | `make test` | 119 server tests and 53 client tests passed |
 | `make e2e` | 11 browser tests passed, against the production build |
