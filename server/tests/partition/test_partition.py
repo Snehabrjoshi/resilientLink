@@ -71,15 +71,22 @@ def test_the_trials_reached_every_case(totals: Counter[str]):
         assert totals[case] > TRIALS / 2, f"only {totals[case]} {case}"
 
 
-def test_a_seed_always_gives_the_same_trial(server: httpx.Client, monkeypatch: pytest.MonkeyPatch):
-    """Also when the database returns the records of a page in another order, as it may."""
-    logs = []
+def test_the_same_seeds_give_the_same_outcomes(
+    server: httpx.Client, monkeypatch: pytest.MonkeyPatch
+):
+    """The second run reads every page backwards. Postgres may return rows in any order, but it
+    rarely does, so two plain runs would nearly always agree even when a trial depends on it."""
+    runs = []
     for _ in range(2):
-        for number in range(3):
-            Trial(number, server, monkeypatch).run()
-            logs.append(snapshot())
+        outcomes = []
+        for number in range(20):
+            trial = Trial(number, server, monkeypatch)
+            trial.run()
+            outcomes.append((number, dict(trial.stats), snapshot()))
+        runs.append(outcomes)
         monkeypatch.setattr(engine, "read_feed", reversed_pages(engine.read_feed))
-    assert logs[:3] == logs[3:]
+    for first, second in zip(*runs, strict=True):
+        assert first == second
 
 
 def reversed_pages(read_feed: Callable[..., Any]) -> Callable[..., Any]:
