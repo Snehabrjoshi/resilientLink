@@ -4,13 +4,17 @@ import type { Entity, EntityFields, EntityRecord, Operation } from './types';
 export interface RecordView<E extends Entity> {
   record: EntityRecord[E];
   pendingCount: number;
+  /** The base_version for an edit or delete made from this view. See viewRecord. */
+  baseVersion: number;
 }
 
 /**
  * Applies pending operations, oldest first, over the last server copy.
  *
- * The version is left alone: it stays that of the server copy, so an edit made
- * from this view carries the right base_version.
+ * record.version is always that of the server copy, but it is not always safe as a
+ * base_version. A pending edit can hide a newer server value: the screen shows this
+ * device's 35 while the server copy underneath has moved on to 10. So while operations
+ * are pending, baseVersion is that of the oldest one, from before anything was hidden.
  */
 export function viewRecord<E extends Entity>(
   serverCopy: EntityRecord[E] | undefined,
@@ -35,7 +39,13 @@ export function viewRecord<E extends Entity>(
     }
   }
 
-  return record && { record, pendingCount: pendingOps.length };
+  return (
+    record && {
+      record,
+      pendingCount: pendingOps.length,
+      baseVersion: pendingOps[0]?.base_version ?? record.version,
+    }
+  );
 }
 
 /** Every record of one entity that is not deleted, most recently edited first. */

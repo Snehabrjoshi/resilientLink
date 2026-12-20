@@ -21,8 +21,9 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** Phone clocks drift and reset. A version shows exactly what the client had seen.
 - **Alternative:** Hybrid logical clocks or version vectors.
 - **Better when:** There is no central server.
-- **Detail:** An edit's `base_version` is the version shown when the form opened, not the newest one in the local database. Otherwise a sync that lands while the form is open would make the edit look informed when it was not.
-- **Code:** `updateRecord` in [records.ts](client/src/db/records.ts)
+- **Detail:** `base_version` must never claim the person saw a value they did not. It is fixed when the form opens, so a sync that finishes meanwhile cannot change it. While a record has pending operations, it is the `base_version` of the oldest one, because a pending edit can hide a newer server value. Example: the screen shows your pending 35, a pull brings in 10 underneath, and you edit to 34. Using the pulled version would silently overwrite the 10.
+- **Trade-off:** This can flag an edit to an unrelated field whose newer value the person had already seen. An extra conflict is safer than a silent overwrite.
+- **Code:** `viewRecord` in [view.ts](client/src/domain/view.ts), `updateRecord` in [records.ts](client/src/db/records.ts)
 
 ## 4. Field-level conflict detection
 - **Decision:** Only overlapping edits to the same field can conflict. Overlap is derived from the log.

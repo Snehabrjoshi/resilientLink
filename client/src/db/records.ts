@@ -1,4 +1,4 @@
-import type { Entity, EntityFields, EntityRecord, Operation } from '../domain/types';
+import type { Entity, EntityFields, Operation } from '../domain/types';
 import { changedFields, viewAll, type RecordView } from '../domain/view';
 import { db, type ServerRecord } from './db';
 import { getIdentity } from './identity';
@@ -27,38 +27,38 @@ export async function createRecord<E extends Entity>(
 }
 
 /**
- * Queues only the fields that differ from `shown`, the record the person was looking at.
+ * Queues only the fields that differ from `shown`, the view the person was looking at.
  *
- * base_version also comes from `shown`, not from the database. If a sync brings in a
- * newer copy while a form is open, the person has not seen it, and using the newer
+ * base_version also comes from `shown`, not from the database. If a sync finishes while
+ * a form is open, the person has not seen what it brought in, and using the newer
  * version would hide that from the server's conflict check.
  */
 export async function updateRecord<E extends Entity>(
   entity: E,
-  shown: EntityRecord[E],
+  shown: RecordView<E>,
   fields: EntityFields[E],
 ): Promise<void> {
-  const payload = changedFields<EntityFields[E]>(shown, fields);
+  const payload = changedFields<EntityFields[E]>(shown.record, fields);
   if (Object.keys(payload).length === 0) return;
   await enqueue({
     entity,
-    entity_id: shown.id,
+    entity_id: shown.record.id,
     type: 'update',
     payload,
-    base_version: shown.version,
+    base_version: shown.baseVersion,
   });
 }
 
 export async function deleteRecord<E extends Entity>(
   entity: E,
-  shown: EntityRecord[E],
+  shown: RecordView<E>,
 ): Promise<void> {
   await enqueue({
     entity,
-    entity_id: shown.id,
+    entity_id: shown.record.id,
     type: 'delete',
     payload: {},
-    base_version: shown.version,
+    base_version: shown.baseVersion,
   });
 }
 

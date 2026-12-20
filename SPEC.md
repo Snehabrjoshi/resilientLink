@@ -89,8 +89,13 @@ Do not add a CRDT library, PouchDB, CouchDB or a sync framework.
 | entity, entity_id | `request` or `supply`, and its id |
 | type | `create`, `update`, `delete` |
 | payload | changed fields only |
-| base_version | version of the last **server copy** this client held; 0 for a record never synced |
+| base_version | version of the **server copy** the person was looking at; 0 for a record never synced. See below |
 | created_at | client timestamp, display only |
+
+**Choosing `base_version`.** It must never claim the person saw a server value that they did not.
+- With no pending operations on the record, it is the version of the server copy on screen.
+- With pending operations, it is the `base_version` of the oldest one. A pending edit can hide a newer server value, so the newer version cannot be used.
+- It is worked out when the form opens and kept with the form's snapshot. A sync that finishes while the form is open does not change it.
 
 ### Server tables
 - **requests**, **supplies**: current state.

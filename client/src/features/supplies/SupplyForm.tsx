@@ -2,15 +2,16 @@ import { PlaceAndNotesFields } from '../../components/fields';
 import { RecordForm } from '../../components/RecordForm';
 import { createRecord, updateRecord } from '../../db/records';
 import { parseSupply } from '../../domain/parse';
-import type { SupplyRecord } from '../../domain/types';
+import type { RecordView } from '../../domain/view';
 
 interface Props {
-  /** The record as it was when Edit was pressed. Absent for a new supply. */
-  shown?: SupplyRecord;
+  /** The view as it was when Edit was pressed, including its baseVersion. Absent for a new supply. */
+  shown?: RecordView<'supply'>;
   onClose: () => void;
 }
 
 export function SupplyForm({ shown, onClose }: Props) {
+  const record = shown?.record;
   return (
     <RecordForm
       title={shown ? 'Edit supply' : 'New supply'}
@@ -22,14 +23,14 @@ export function SupplyForm({ shown, onClose }: Props) {
     >
       <label>
         Name
-        <input name="name" defaultValue={shown?.name} />
+        <input name="name" defaultValue={record?.name} />
       </label>
       <label>
         Unit
         {/* readOnly, not disabled: a disabled input is left out of the form data. */}
         <input
           name="unit"
-          defaultValue={shown?.unit}
+          defaultValue={record?.unit}
           readOnly={Boolean(shown)}
           aria-describedby="unit-help"
         />
@@ -44,14 +45,14 @@ export function SupplyForm({ shown, onClose }: Props) {
         <input
           name="quantity_available"
           inputMode="numeric"
-          defaultValue={shown?.quantity_available}
+          defaultValue={record?.quantity_available}
           aria-describedby="quantity-help"
         />
       </label>
       <p id="quantity-help" className="hint">
         Enter how many there are now, not how many you took.
       </p>
-      <PlaceAndNotesFields record={shown} />
+      <PlaceAndNotesFields record={record} />
     </RecordForm>
   );
 }

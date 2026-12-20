@@ -2,15 +2,17 @@ import { PlaceAndNotesFields, SelectField } from '../../components/fields';
 import { RecordForm } from '../../components/RecordForm';
 import { createRecord, updateRecord } from '../../db/records';
 import { parseRequest } from '../../domain/parse';
-import { KINDS, STATUSES, URGENCIES, type RequestRecord } from '../../domain/types';
+import { KINDS, STATUSES, URGENCIES } from '../../domain/types';
+import type { RecordView } from '../../domain/view';
 
 interface Props {
-  /** The record as it was when Edit was pressed. Absent for a new request. */
-  shown?: RequestRecord;
+  /** The view as it was when Edit was pressed, including its baseVersion. Absent for a new request. */
+  shown?: RecordView<'request'>;
   onClose: () => void;
 }
 
 export function RequestForm({ shown, onClose }: Props) {
+  const record = shown?.record;
   return (
     <RecordForm
       title={shown ? 'Edit request' : 'New request'}
@@ -20,28 +22,28 @@ export function RequestForm({ shown, onClose }: Props) {
       }
       onClose={onClose}
     >
-      <SelectField label="Need" name="kind" options={KINDS} defaultValue={shown?.kind ?? 'water'} />
+      <SelectField label="Need" name="kind" options={KINDS} defaultValue={record?.kind ?? 'water'} />
       <label>
         Number of people
-        <input name="people_count" inputMode="numeric" defaultValue={shown?.people_count ?? 1} />
+        <input name="people_count" inputMode="numeric" defaultValue={record?.people_count ?? 1} />
       </label>
       <SelectField
         label="Urgency"
         name="urgency"
         options={URGENCIES}
-        defaultValue={shown?.urgency ?? 'medium'}
+        defaultValue={record?.urgency ?? 'medium'}
       />
       <SelectField
         label="Status"
         name="status"
         options={STATUSES}
-        defaultValue={shown?.status ?? 'open'}
+        defaultValue={record?.status ?? 'open'}
       />
       <label>
         Assigned to
-        <input name="assigned_to" defaultValue={shown?.assigned_to ?? ''} />
+        <input name="assigned_to" defaultValue={record?.assigned_to ?? ''} />
       </label>
-      <PlaceAndNotesFields record={shown} />
+      <PlaceAndNotesFields record={record} />
     </RecordForm>
   );
 }

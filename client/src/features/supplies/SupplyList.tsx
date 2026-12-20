@@ -2,12 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { RecordCard } from '../../components/RecordCard';
 import { deleteRecord, listRecords } from '../../db/records';
-import type { SupplyRecord } from '../../domain/types';
+import type { RecordView } from '../../domain/view';
 import { SupplyForm } from './SupplyForm';
 
 export function SupplyList() {
   const views = useLiveQuery(() => listRecords('supply'));
-  const [editing, setEditing] = useState<SupplyRecord | 'new' | null>(null);
+  const [editing, setEditing] = useState<RecordView<'supply'> | 'new' | null>(null);
   if (!views) return null;
 
   return (
@@ -21,17 +21,17 @@ export function SupplyList() {
 
       {views.length === 0 && <p>No supplies yet.</p>}
       <ul className="cards">
-        {views.map(({ record, pendingCount }) => (
+        {views.map((view) => (
           <RecordCard
-            key={record.id}
-            title={record.name}
-            record={record}
-            pendingCount={pendingCount}
-            onEdit={() => setEditing(record)}
-            onDelete={() => deleteRecord('supply', record)}
+            key={view.record.id}
+            title={view.record.name}
+            record={view.record}
+            pendingCount={view.pendingCount}
+            onEdit={() => setEditing(view)}
+            onDelete={() => deleteRecord('supply', view)}
           >
             <p>
-              <strong>{record.quantity_available}</strong> {record.unit} left
+              <strong>{view.record.quantity_available}</strong> {view.record.unit} left
             </p>
           </RecordCard>
         ))}

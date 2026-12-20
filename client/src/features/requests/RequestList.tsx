@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { RecordCard } from '../../components/RecordCard';
 import { deleteRecord, listRecords } from '../../db/records';
-import { KINDS, STATUSES, URGENCIES, type RequestRecord } from '../../domain/types';
+import { KINDS, STATUSES, URGENCIES } from '../../domain/types';
+import type { RecordView } from '../../domain/view';
 import { RequestForm } from './RequestForm';
 
 const FILTERS = { urgency: URGENCIES, status: STATUSES, kind: KINDS } as const;
@@ -11,7 +12,7 @@ type Filter = keyof typeof FILTERS;
 
 export function RequestList() {
   const views = useLiveQuery(() => listRecords('request'));
-  const [editing, setEditing] = useState<RequestRecord | 'new' | null>(null);
+  const [editing, setEditing] = useState<RecordView<'request'> | 'new' | null>(null);
   const [filters, setFilters] = useState<Record<Filter, string>>({
     urgency: '',
     status: '',
@@ -55,19 +56,19 @@ export function RequestList() {
         <p>{views.length === 0 ? 'No requests yet.' : 'No requests match these filters.'}</p>
       )}
       <ul className="cards">
-        {visible.map(({ record, pendingCount }) => (
+        {visible.map((view) => (
           <RecordCard
-            key={record.id}
-            title={`${record.kind} for ${record.people_count}`}
-            record={record}
-            pendingCount={pendingCount}
-            onEdit={() => setEditing(record)}
-            onDelete={() => deleteRecord('request', record)}
+            key={view.record.id}
+            title={`${view.record.kind} for ${view.record.people_count}`}
+            record={view.record}
+            pendingCount={view.pendingCount}
+            onEdit={() => setEditing(view)}
+            onDelete={() => deleteRecord('request', view)}
           >
             <p>
-              Urgency: <strong>{record.urgency}</strong> · Status: <strong>{record.status}</strong>
+              Urgency: <strong>{view.record.urgency}</strong> · Status: <strong>{view.record.status}</strong>
             </p>
-            {record.assigned_to && <p>Assigned to: {record.assigned_to}</p>}
+            {view.record.assigned_to && <p>Assigned to: {view.record.assigned_to}</p>}
           </RecordCard>
         ))}
       </ul>
