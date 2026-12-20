@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: resilientlink
       POSTGRES_DB: resilientlink
     ports:
-      - "127.0.0.1:5433:5432" # 5432 is often taken by a local Postgres
+      - "127.0.0.1:${DB_PORT:-5433}:5432" # 5432 is often taken by a local Postgres
     volumes:
       - db:/var/lib/postgresql
     healthcheck:

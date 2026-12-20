@@ -15,6 +15,12 @@ from sqlalchemy.engine import make_url
 from alembic import command
 
 
+def database_url(name: str) -> str:
+    """DB_PORT selects another Postgres, as in docker-compose.yml."""
+    port = os.environ.get("DB_PORT", "5433")
+    return f"postgresql+psycopg://resilientlink:resilientlink@127.0.0.1:{port}/{name}"
+
+
 def create_test_database(url: str) -> None:
     """Drops and recreates the database, so it must never be the real one."""
     target = make_url(url)
