@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["httpx", "mypy", "pip-tools", "pytest", "ruff"]
+dev = ["httpx", "mypy", "pillow", "pip-tools", "pytest", "ruff"]
 
 [tool.setuptools]
 packages = ["app"]

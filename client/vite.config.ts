@@ -26,6 +26,9 @@ export default defineConfig({
       },
     }),
   ],
+  // The browser tests build into a folder of their own. `make demo` serves dist, and
+  // rebuilding it would change the app under someone who has it open.
+  build: { outDir: process.env.OUT_DIR ?? 'dist' },
   server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true, proxy },
   test: { include: ['tests/**/*.test.ts'] },

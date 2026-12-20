@@ -7,10 +7,14 @@ import { defineConfig } from '@playwright/test';
 // unsynced changes to whatever answers there, and lose them with the test database.
 export const API_PORT = 8001;
 export const APP_PORT = 4174;
-process.env.API_URL = `http://127.0.0.1:${API_PORT}`; // Read by vite.config.ts.
+process.env.API_URL = `http://127.0.0.1:${API_PORT}`; // Both are read by vite.config.ts.
+process.env.OUT_DIR = 'dist-e2e';
 
 export default defineConfig({
   testDir: 'e2e',
   workers: 1,
-  use: { baseURL: `http://127.0.0.1:${APP_PORT}` },
+  use: {
+    baseURL: `http://127.0.0.1:${APP_PORT}`,
+    launchOptions: { slowMo: process.env.RECORD_DEMO ? 250 : 0 },
+  },
 });

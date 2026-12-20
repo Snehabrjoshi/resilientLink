@@ -1,4 +1,4 @@
-.PHONY: install db api dev demo test partition mutation-check e2e lint typecheck verify
+.PHONY: install db api dev demo test partition mutation-check e2e demo-recording lint typecheck verify
 
 PYTHON := .venv/bin/python
 
@@ -29,10 +29,14 @@ mutation-check: db ## Confirm that the partition suite catches broken variants
 	cd server && $(PYTHON) -m pytest -v -s tests/partition/test_mutations.py
 
 e2e: db ## Browser tests against the production build
-	cd client && npm run build && npm run e2e
+	cd client && npm run e2e
+
+demo-recording: db ## Make docs/demo.gif from the two-person demo test
+	cd client && RECORD_DEMO=1 npm run e2e -- demo.spec.ts
+	server/$(PYTHON) scripts/demo_gif.py
 
 lint:
-	cd server && $(PYTHON) -m ruff check . && $(PYTHON) -m ruff format --check .
+	cd server && $(PYTHON) -m ruff check . ../scripts && $(PYTHON) -m ruff format --check . ../scripts
 	cd client && npm run lint
 
 typecheck:
