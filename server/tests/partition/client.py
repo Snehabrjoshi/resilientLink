@@ -171,7 +171,9 @@ class SimClient:
             self.stats["responses lost"] += 1
             return
 
-        for change in changes:
+        # The server's order within a page is arbitrary, and it would decide which record the
+        # seed picks next. Sorting keeps a trial the same every time.
+        for change in sorted(changes, key=lambda change: change["record"]["id"]):
             record = change["record"]
             if change["entity"] == "conflict":
                 self.conflicts[record["id"]] = record

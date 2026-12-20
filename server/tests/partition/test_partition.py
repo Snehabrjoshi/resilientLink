@@ -5,10 +5,13 @@ To repeat one trial: make partition TRIAL=17
 
 import os
 from collections import Counter
+from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
 
+from app.sync import engine
 from tests.partition.invariants import find_violations, snapshot
 from tests.partition.trial import Trial
 
@@ -69,8 +72,19 @@ def test_the_trials_reached_every_case(totals: Counter[str]):
 
 
 def test_a_seed_always_gives_the_same_trial(server: httpx.Client, monkeypatch: pytest.MonkeyPatch):
+    """Also when the database returns the records of a page in another order, as it may."""
     logs = []
     for _ in range(2):
-        Trial(0, server, monkeypatch).run()
-        logs.append(snapshot())
-    assert logs[0] == logs[1]
+        for number in range(3):
+            Trial(number, server, monkeypatch).run()
+            logs.append(snapshot())
+        monkeypatch.setattr(engine, "read_feed", reversed_pages(engine.read_feed))
+    assert logs[:3] == logs[3:]
+
+
+def reversed_pages(read_feed: Callable[..., Any]) -> Callable[..., Any]:
+    def read(session: Any, since: int) -> Any:
+        changes, cursor, has_more = read_feed(session, since)
+        return changes[::-1], cursor, has_more
+
+    return read
