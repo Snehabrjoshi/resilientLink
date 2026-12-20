@@ -7,18 +7,22 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** An offline volunteer needs an id immediately. When a response is lost, the client resends the same `op_id` and the server returns the stored result.
 - **Alternative:** Server ids with temporary local ids, which need remapping.
 - **Better when:** Clients are nearly always online, or ids must be short and sequential.
+- **Code:** `enqueue` and `createRecord` in [records.ts](client/src/db/records.ts)
 
 ## 2. Operation log, not full-state sync
 - **Decision:** Clients send operations containing only the changed fields.
 - **Reason:** Operations carry intent: which fields changed, and from which version. Full state cannot tell "unchanged" from "set to the same value", and would overwrite fields the user never touched.
 - **Alternative:** State sync with a three-way merge.
 - **Better when:** History does not matter and simplicity does.
+- **Code:** `changedFields` and `viewRecord` in [view.ts](client/src/domain/view.ts)
 
 ## 3. Versions, not timestamps
 - **Decision:** The server assigns each record an integer version. Client timestamps are display only.
 - **Reason:** Phone clocks drift and reset. A version shows exactly what the client had seen.
 - **Alternative:** Hybrid logical clocks or version vectors.
 - **Better when:** There is no central server.
+- **Detail:** An edit's `base_version` is the version shown when the form opened, not the newest one in the local database. Otherwise a sync that lands while the form is open would make the edit look informed when it was not.
+- **Code:** `updateRecord` in [records.ts](client/src/db/records.ts)
 
 ## 4. Field-level conflict detection
 - **Decision:** Only overlapping edits to the same field can conflict. Overlap is derived from the log.
