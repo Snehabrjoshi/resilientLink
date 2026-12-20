@@ -1,0 +1,35 @@
+# Local development only. Every port is bound to 127.0.0.1, so the password is not a secret.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: resilientlink
+      POSTGRES_PASSWORD: resilientlink
+      POSTGRES_DB: resilientlink
+    ports:
+      - "127.0.0.1:5433:5432" # 5432 is often taken by a local Postgres
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "resilientlink"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  api:
+    build: ./server
+    environment:
+      DATABASE_URL: postgresql+psycopg://resilientlink:resilientlink@db:5432/resilientlink
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  db:

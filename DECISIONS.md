@@ -7,14 +7,15 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** An offline volunteer needs an id immediately. When a response is lost, the client resends the same `op_id` and the server returns the stored result.
 - **Alternative:** Server ids with temporary local ids, which need remapping.
 - **Better when:** Clients are nearly always online, or ids must be short and sequential.
-- **Code:** `enqueue` and `createRecord` in [records.ts](client/src/db/records.ts)
+- **Code:** `enqueue` and `createRecord` in [records.ts](client/src/db/records.ts); `stored_result` and `process` in [engine.py](server/app/sync/engine.py)
 
 ## 2. Operation log, not full-state sync
 - **Decision:** Clients send operations containing only the changed fields.
 - **Reason:** Operations carry intent: which fields changed, and from which version. Full state cannot tell "unchanged" from "set to the same value", and would overwrite fields the user never touched.
 - **Alternative:** State sync with a three-way merge.
 - **Better when:** History does not matter and simplicity does.
-- **Code:** `changedFields` and `viewRecord` in [view.ts](client/src/domain/view.ts)
+- **Code:** `changedFields` and `viewRecord` in [view.ts](client/src/domain/view.ts); `Operation` in [models.py](server/app/models.py)
+- **Detail:** The log has a `seq` column that the spec does not list. Versions cannot order the log, because an operation that changed nothing has no version.
 
 ## 3. Versions, not timestamps
 - **Decision:** The server assigns each record an integer version. Client timestamps are display only.
@@ -23,25 +24,28 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Better when:** There is no central server.
 - **Detail:** `base_version` must never claim the person saw a value they did not. It is fixed when the form opens, so a sync that finishes meanwhile cannot change it. While a record has pending operations, it is the `base_version` of the oldest one, because a pending edit can hide a newer server value. Example: the screen shows your pending 35, a pull brings in 10 underneath, and you edit to 34. Using the pulled version would silently overwrite the 10.
 - **Trade-off:** This can flag an edit to an unrelated field whose newer value the person had already seen. An extra conflict is safer than a silent overwrite.
-- **Code:** `viewRecord` in [view.ts](client/src/domain/view.ts), `updateRecord` in [records.ts](client/src/db/records.ts)
+- **Code:** `viewRecord` in [view.ts](client/src/domain/view.ts), `updateRecord` in [records.ts](client/src/db/records.ts); `foreign_fields` in [engine.py](server/app/sync/engine.py)
 
 ## 4. Field-level conflict detection
 - **Decision:** Only overlapping edits to the same field can conflict. Overlap is derived from the log.
 - **Reason:** A record-level check alone would flag edits to unrelated fields.
 - **Alternative:** A stored version per field.
 - **Better when:** Conflict checks must be fast enough to justify a larger schema.
+- **Code:** `operations_after`, `foreign_fields` and `update` in [engine.py](server/app/sync/engine.py)
 
 ## 5. Which fields merge or flag
 - **Decision:** Free text is last to sync wins; status may only move forward; every other field is flagged. See section 6 of the spec.
 - **Reason:** The test is whether a silent wrong value could send people or supplies to the wrong place.
 - **Alternative:** One rule for every field.
 - **Better when:** All fields carry the same risk.
+- **Code:** `decide_field`, `decide_delete` and `decide_edit_of_deleted` in [rules.py](server/app/sync/rules.py)
 
 ## 6. Absolute quantities, not deltas
 - **Decision:** `quantity_available` is a count, and overlapping counts always conflict.
 - **Reason:** A physical count is an observation. Deltas add up correctly but can go negative, and cannot express a recount.
 - **Alternative:** A ledger of deltas.
 - **Better when:** Every withdrawal is recorded at the source.
+- **Code:** the first check in `decide_field` in [rules.py](server/app/sync/rules.py)
 
 ## 7. No CRDT library
 - **Decision:** The sync protocol is written by hand.
@@ -54,30 +58,36 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** The network is assumed to be unreliable, so push cannot replace catch-up sync.
 - **Alternative:** Server push over WebSockets, in addition to catch-up sync.
 - **Better when:** Clients are mostly online and need live updates.
+- **Code:** `startSyncing` in [loop.ts](client/src/sync/loop.ts), `backoffMs` in [backoff.ts](client/src/sync/backoff.ts)
 
 ## 9. Offline for a week with 500 ops
 - **Decision:** The queue goes as five ordered batches of 100, and the log is never compacted.
 - **Reason:** Finished batches stay finished if the connection drops. Unrelated edits land, overlapping ones follow the rules, and repeated conflicts on a field collapse into one.
 - **Alternative:** Compact the log and make clients that are too old resync fully.
 - **Better when:** Log size matters more than long offline periods.
+- **Code:** `syncAll` in [exchange.ts](client/src/sync/exchange.ts), `open_conflict` in [engine.py](server/app/sync/engine.py)
 
 ## 10. Soft deletes
 - **Decision:** Deleting sets a flag and keeps the row.
 - **Reason:** An offline client must learn that a record was deleted, and may hold edits to it.
 - **Alternative:** Tombstones with expiry, which force clients offline too long to resync fully.
 - **Better when:** Deleted data must eventually be removed.
+- **Code:** `delete` and `mark_deleted` in [engine.py](server/app/sync/engine.py)
 
 ## 11. Transactional batches with per-op rejection
 - **Decision:** An unexpected failure rolls back the whole batch. An invalid op is rejected on its own.
 - **Reason:** A rolled-back batch is safe to retry, and an invalid op cannot block the queue.
 - **Alternative:** One transaction per op.
 - **Better when:** Batches are large enough that repeating one is expensive.
+- **Code:** `process`, `log_rejected` and `log_malformed` in [engine.py](server/app/sync/engine.py); the transaction is opened in [routes.py](server/app/api/routes.py)
+- **Detail:** Rejected input is stored as JSON text. It can contain characters that Postgres refuses, and that error would roll back the batch on every retry.
 
 ## 12. One advisory lock
 - **Decision:** Every sync and resolution takes the same Postgres advisory lock.
 - **Reason:** It gives correct version checks and an ordered cursor with little code. The cost is that syncs run one at a time.
 - **Alternative:** Row locks plus a commit-safe cursor.
 - **Better when:** Many clients sync at once.
+- **Code:** `take_lock` in [engine.py](server/app/sync/engine.py). `test_09b` in [test_sync.py](server/tests/integration/test_sync.py) shows a change being missed without it.
 
 ## 13. What breaks at scale
 - **Decision:** Accept limits that a prototype will not reach.
@@ -90,6 +100,7 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** It prevents conflicts about conflicts.
 - **Alternative:** Queue resolutions offline like any other operation.
 - **Better when:** Field teams without any connection must settle disputes themselves.
+- **Code:** `resolve` in [resolution.py](server/app/sync/resolution.py). The screen that enforces the empty queue is part of M3.
 
 ## 15. No authentication
 - **Decision:** Names are unverified labels.
@@ -102,9 +113,25 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** A repeated conflict replaces the incoming value without changing the record's version. With `expected_version` alone, someone shown 5 could click "Keep Sam's value" and write a 3 they never saw. Keeping the current value is checked too, because it dismisses a value the person has not seen.
 - **Alternative:** A version number on each conflict row.
 - **Better when:** Conflicts gain other fields that can change while open.
+- **Code:** `resolve` in [resolution.py](server/app/sync/resolution.py)
 
 ## 17. A device's later edit closes its own conflict
 - **Decision:** If a later update from the same device to the same field is applied or agrees with the current value, its open conflict becomes `superseded_by_edit`.
 - **Reason:** The author has moved on, so offering the old value could restore something nobody still claims. An overlapping stale quantity always conflicts, so only an edit made after seeing the server's value can close a quantity conflict. `deleted` conflicts are excluded because restoring or removing a whole record needs a human.
 - **Alternative:** Leave every conflict open for a human.
 - **Better when:** Every disagreement must be signed off.
+- **Code:** `close_conflicts`, called from `update`, in [engine.py](server/app/sync/engine.py)
+
+## 18. "Online" means the last sync succeeded
+- **Decision:** The status bar says Online only after a successful sync. The browser's own flag only explains why there has been no success.
+- **Reason:** `navigator.onLine` stays true when the server is stopped, and is false when the Wi-Fi is off but a server on the same computer works.
+- **Alternative:** A separate health check.
+- **Better when:** Syncs are rare, so the last result is often out of date. Here one runs at least every 15 seconds, except while waiting after a failure.
+- **Code:** `connectionLabel` in [useSyncStatus.ts](client/src/components/useSyncStatus.ts), `SyncLoop` in [loop.ts](client/src/sync/loop.ts)
+
+## 19. The partition suite checks what was on screen, not base_version
+- **Decision:** Each simulated client records which server version its on-screen quantity came from. The "No blind quantity overwrite" check uses only that record.
+- **Reason:** The server has to trust `base_version`. A client bug that sends one too new looks like an informed edit, so a check based on `base_version` would pass.
+- **Alternative:** Check `base_version` alone, which tests the server but assumes the client is correct.
+- **Better when:** Never for this claim, because the claim is about what a person saw.
+- **Code:** `look` in [client.py](server/tests/partition/client.py), `check_log` in [invariants.py](server/tests/partition/invariants.py), and the last test in [test_mutations.py](server/tests/partition/test_mutations.py)

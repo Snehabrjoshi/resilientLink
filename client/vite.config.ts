@@ -2,6 +2,9 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
+// The API is reached through Vite in development and preview, so no CORS setup is needed.
+const proxy = { '/sync': process.env.API_URL ?? 'http://127.0.0.1:8000' };
+
 export default defineConfig({
   plugins: [
     react(),
@@ -22,7 +25,7 @@ export default defineConfig({
       },
     }),
   ],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true },
-  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true, proxy },
   test: { include: ['tests/**/*.test.ts'] },
 });

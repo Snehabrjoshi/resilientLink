@@ -1,7 +1,11 @@
 import { chromium, expect, test, type Page } from '@playwright/test';
 import { preview } from 'vite';
+import { APP_PORT } from '../playwright.config';
 
-const phone = { viewport: { width: 375, height: 740 }, baseURL: 'http://127.0.0.1:4173' };
+const phone = {
+  viewport: { width: 375, height: 740 },
+  baseURL: `http://127.0.0.1:${APP_PORT}`,
+};
 
 async function expectPendingRecords(page: Page) {
   await expect(page.getByRole('status')).toHaveText('Offline · 4 changes waiting to sync');
@@ -20,7 +24,7 @@ async function expectPendingRecords(page: Page) {
 // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured argument here
 test('offline records survive a reload and a browser restart', async ({}, testInfo) => {
   const profile = testInfo.outputPath('profile');
-  const server = await preview();
+  const server = await preview({ preview: { port: APP_PORT } });
   let browser = await chromium.launchPersistentContext(profile, phone);
   let page = await browser.newPage();
 

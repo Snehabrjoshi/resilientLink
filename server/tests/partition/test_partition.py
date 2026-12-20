@@ -1,0 +1,64 @@
+"""The randomized partition suite. Run it with `make partition`.
+
+To repeat one trial: make partition TRIAL=17
+"""
+
+import os
+from collections import Counter
+
+import httpx
+import pytest
+
+from tests.partition.invariants import find_violations, snapshot
+from tests.partition.trial import Trial
+
+TRIALS = 200
+only = os.environ.get("TRIAL")  # The Makefile passes an empty string for all trials.
+
+
+@pytest.mark.parametrize("number", [int(only)] if only else range(TRIALS))
+def test_trial(
+    number: int, server: httpx.Client, monkeypatch: pytest.MonkeyPatch, totals: Counter[str]
+):
+    trial = Trial(number, server, monkeypatch)
+    repeat = f"seed {trial.seed}; repeat with: make partition TRIAL={number}"
+    try:
+        trial.run()
+    except Exception as error:
+        raise AssertionError(f"{repeat}\n{error!r}") from error
+    violations = find_violations(trial.clients, trial.stats)
+    totals.update(trial.stats)
+    totals["trials"] += 1
+    assert not violations, "\n".join([repeat, *(f"{name}: {what}" for name, what in violations)])
+
+
+@pytest.mark.skipif(bool(only), reason="needs every trial")
+def test_the_trials_reached_every_case(totals: Counter[str]):
+    """A suite that never meets a case proves nothing about it."""
+    assert totals["trials"] == TRIALS
+    for case in (
+        "ops applied",
+        "ops partial",
+        "ops conflicted",
+        "ops rejected",
+        "requests lost",
+        "responses lost",
+        "resolutions accepted",
+        "resolutions refused with 409",
+        "conflicts open",
+        "conflicts resolved",
+        "conflicts superseded_by_delete",
+        "conflicts superseded_by_edit",
+        "forms saved after the record moved on",
+        "edits with newer server data under pending ops",
+        "quantity edits hiding another device's newer quantity",
+    ):
+        assert totals[case] > 0, f"no trial reached: {case}"
+
+
+def test_a_seed_always_gives_the_same_trial(server: httpx.Client, monkeypatch: pytest.MonkeyPatch):
+    logs = []
+    for _ in range(2):
+        Trial(0, server, monkeypatch).run()
+        logs.append(snapshot())
+    assert logs[0] == logs[1]

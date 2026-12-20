@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NameForm } from './components/NameForm';
 import { QueueBar } from './components/QueueBar';
 import { getIdentity } from './db/identity';
 import { RequestList } from './features/requests/RequestList';
 import { SupplyList } from './features/supplies/SupplyList';
+import { startSyncing } from './sync/loop';
 
 const PAGES = { requests: 'Requests', supplies: 'Supplies' } as const;
 type Page = keyof typeof PAGES;
@@ -12,6 +13,8 @@ type Page = keyof typeof PAGES;
 export function App() {
   const identity = useLiveQuery(getIdentity);
   const [page, setPage] = useState<Page>('requests');
+  const hasName = Boolean(identity);
+  useEffect(() => (hasName ? startSyncing() : undefined), [hasName]);
 
   if (identity === undefined) return null; // Still reading from IndexedDB.
   if (identity === null) return <NameForm />;

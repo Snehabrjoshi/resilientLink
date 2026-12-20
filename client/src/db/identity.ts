@@ -2,7 +2,8 @@ import { db, type Identity } from './db';
 
 /** Null until the user has given a name. */
 export async function getIdentity(): Promise<Identity | null> {
-  return (await db.meta.get('identity'))?.value ?? null;
+  const row = await db.meta.get('identity');
+  return row?.key === 'identity' ? row.value : null;
 }
 
 /** The transaction makes sure two tabs opened at once still share one device id. */

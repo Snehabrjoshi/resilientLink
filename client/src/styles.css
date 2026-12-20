@@ -36,6 +36,7 @@ nav button[aria-current] { border-color: #fff; text-decoration: underline; }
   background: #fff;
   border-bottom: 1px solid var(--line);
 }
+.sync-line { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .queue-bar ol { max-height: 40vh; overflow: auto; margin: 0.5rem 0; }
 .queue-bar time, .hint { color: var(--muted); font-size: 0.9rem; }
 

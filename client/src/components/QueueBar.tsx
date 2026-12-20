@@ -1,21 +1,55 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { useOnline } from './useOnline';
+import { getSyncState } from '../db/sync';
+import { syncLoop } from '../sync/loop';
+import { useSyncStatus } from './useSyncStatus';
 
 const ACTIONS = { create: 'Created', update: 'Edited', delete: 'Deleted' } as const;
 
 export function QueueBar() {
-  const online = useOnline();
+  const { label, syncing } = useSyncStatus();
   const ops = useLiveQuery(() => db.ops.orderBy('localSeq').toArray());
-  if (!ops) return null;
+  const syncState = useLiveQuery(getSyncState);
+  const conflicts = useLiveQuery(() => db.conflicts.where({ status: 'open' }).count()) ?? 0;
+  const rejected = useLiveQuery(() => db.rejected.count()) ?? 0;
+  if (!ops || syncState === undefined) return null;
 
   const waiting = ops.length === 1 ? '1 change' : `${ops.length || 'No'} changes`;
 
   return (
     <section className="queue-bar" aria-label="Sync status">
-      <p role="status">
-        <strong>{online ? 'Online' : 'Offline'}</strong> · {waiting} waiting to sync
+      <div className="sync-line">
+        <p role="status">
+          <strong>{label}</strong> · {waiting} waiting to sync
+        </p>
+        <button
+          type="button"
+          disabled={syncing}
+          onClick={() => syncLoop.request({ skipWait: true })}
+        >
+          Sync now
+        </button>
+      </div>
+      <p className="hint">
+        {syncState
+          ? `Last synced ${new Date(syncState.lastSyncedAt).toLocaleString()}`
+          : 'Not synced yet'}
       </p>
+      {conflicts > 0 && (
+        <p>
+          <strong>
+            {conflicts === 1 ? '1 open conflict' : `${conflicts} open conflicts`}
+          </strong>
+          : changes from two devices overlap. The server kept both, and the lists show its
+          current value.
+        </p>
+      )}
+      {rejected > 0 && (
+        <p>
+          <strong>{rejected === 1 ? '1 change was' : `${rejected} changes were`} rejected</strong> by
+          the server and not applied.
+        </p>
+      )}
       {ops.length > 0 && (
         <details>
           <summary>Show waiting changes</summary>
