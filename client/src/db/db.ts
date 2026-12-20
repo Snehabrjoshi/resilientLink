@@ -41,7 +41,9 @@ class ResilientLinkDb extends Dexie {
   meta!: Table<MetaRow, MetaRow['key']>;
 
   constructor() {
-    super('resilientlink');
+    // A save is reported only after the browser has asked for it to be flushed to the disk,
+    // because power cuts are likely where this is used. By default it can be seconds earlier.
+    super('resilientlink', { chromeTransactionDurability: 'strict' });
     this.version(1).stores({
       serverRecords: '[entity+id], entity',
       ops: '++localSeq, entity',

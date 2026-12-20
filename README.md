@@ -21,7 +21,7 @@ The main evidence is a randomized suite. In each trial, three simulated clients 
 | `make partition` | **200 of 200 trials passed.** All 200 had at least one conflict, 195 had a resolution that was accepted, and 192 had one that was correctly refused (409) because the data had moved on |
 | `make mutation-check` | **4 of 4 broken variants were caught**, by the invariant that describes the damage. The unbroken code passes the same 40 trials |
 | `make test` | 119 server tests and 53 client tests passed |
-| `make e2e` | 11 browser tests passed, against the production build |
+| `make e2e` | 13 browser tests passed, against the production build |
 
 The broken variants show that the suite can fail. They are: no idempotency check, quantity as last write wins, no version check, and a client that claims to have seen a value it was hiding.
 
@@ -105,7 +105,7 @@ Until someone resolves a conflict, the record keeps the server's value.
 **In the browser**
 - **The map may be blank offline.** Its pictures come from OpenStreetMap. Pins, records and typed coordinates still work.
 - **Unsynced changes exist in one browser only.** Clearing its site data loses them. The app asks the browser to keep them, which it may refuse.
-- **A power cut can lose the last moments.** A form closes once IndexedDB reports the write as committed. By default, Chrome reports that before the data is certain to be on the disk.
+- **A power cut can still lose a save, but the window is small.** The app asks for strict durability, so a form closes only after the browser has told the system to flush the change to the disk. By default, the change could wait in memory for a few seconds. The disk's own cache can still lose it: on a Mac, Chromium does not wait for the disk to empty that cache. The setting is tested, but a real power cut is not.
 
 **At scale** (predictions, not measurements)
 - Every sync takes the same lock, so many busy clients would queue behind each other.

@@ -156,4 +156,14 @@ Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the 
 - **Reason:** Map pictures need a connection, and OpenStreetMap does not allow bulk downloads. Typing coordinates and seeing pins must not depend on them.
 - **Alternative:** Bundle an offline map of one region.
 - **Better when:** The area is known in advance and a tile source allows it.
+- **Detail:** Pins work with only a keyboard. Leaflet opens a pin with Enter, but leaves focus behind and closes a popup with Escape only if the map itself has focus. So focus moves into the popup when it opens and back to the pin when it closes, and a sync changes only the pins that differ, so it cannot close a popup someone is reading. Choosing a place on the map needs a pointer; typing the coordinates does not.
 - **Code:** `CoordsFields` in [fields.tsx](client/src/components/fields.tsx), [PinMap.tsx](client/src/features/map/PinMap.tsx)
+
+## 23. Strict durability for every local write
+- **Decision:** Dexie opens the database with `chromeTransactionDurability: 'strict'`.
+- **Reason:** The form closing tells the person their change is safe, and an unsynced change exists nowhere else. Since version 121, Chrome reports a write as complete [once the system has it in memory](https://developer.chrome.com/blog/indexeddb-durability-mode-now-defaults-to-relaxed), which is typically flushed every few seconds. Strict asks for the flush first. Power cuts are likely in a disaster.
+- **Trade-off:** Each write is slower and uses more battery and disk. In 200 small writes on the development Mac, the median went from 0.1 ms to 0.4 ms. Cheap phones may be much slower, and were not measured. It applies to every write, including data from the server that could be downloaded again, because Dexie sets it per database.
+- **Limit:** It narrows the window but does not close it. A disk can hold data in its own cache, and on a Mac [Chromium](https://chromium.googlesource.com/chromium/src/+/main/base/files/file_posix.cc) does not wait for that to be emptied. Nothing protects what is still being typed.
+- **Alternative:** The default, relaxed durability.
+- **Better when:** The data can be downloaded again, or writes are frequent enough for the flushes to be felt.
+- **Code:** the constructor in [db.ts](client/src/db/db.ts), and the last test in [saving.spec.ts](client/e2e/saving.spec.ts)

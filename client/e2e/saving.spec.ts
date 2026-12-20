@@ -5,6 +5,7 @@ import { APP_PORT } from '../playwright.config';
 declare global {
   interface Window {
     releaseQueue?: boolean;
+    writes?: { stores: string[]; durability: string }[];
   }
 }
 
@@ -73,4 +74,32 @@ test('a failed save shows an error, and keeps the form and what was typed', asyn
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('listitem').filter({ hasText: '40 cots left' })).toBeVisible();
+});
+
+test('a change is saved with strict durability, so a power cut is unlikely to lose it', async ({ page }) => {
+  // Strict durability is what asks the browser to flush. A real power cut is not tested.
+  // Dexie keeps its own reference to this method, so it is wrapped before the app loads.
+  await page.addInitScript(() => {
+    window.writes = [];
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const opened = transaction.apply(this, args);
+      if (opened.mode === 'readwrite') {
+        window.writes!.push({ stores: [...opened.objectStoreNames], durability: opened.durability });
+      }
+      return opened;
+    };
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Supplies' }).click();
+  await page.getByRole('button', { name: 'New supply' }).click();
+  await page.getByLabel('Name').fill('Cots');
+  await page.getByLabel('Unit').fill('cots');
+  await page.getByLabel('Quantity left').fill('40');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const writes = (await page.evaluate(() => window.writes)) ?? [];
+  const queued = writes.filter(({ stores }) => stores.includes('ops'));
+  expect(queued.length).toBeGreaterThan(0);
+  expect(queued.filter(({ durability }) => durability !== 'strict')).toEqual([]);
 });
