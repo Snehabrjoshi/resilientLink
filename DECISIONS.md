@@ -1,0 +1,105 @@
+# Decisions
+
+Built from section 13 of [SPEC.md](SPEC.md). Each entry gives the decision, the reason, the real alternative, and when that alternative would be better. File references are added as the code appears.
+
+## 1. Client-generated uuids and op_id
+- **Decision:** The client generates record ids and a unique `op_id` for every operation.
+- **Reason:** An offline volunteer needs an id immediately. When a response is lost, the client resends the same `op_id` and the server returns the stored result.
+- **Alternative:** Server ids with temporary local ids, which need remapping.
+- **Better when:** Clients are nearly always online, or ids must be short and sequential.
+
+## 2. Operation log, not full-state sync
+- **Decision:** Clients send operations containing only the changed fields.
+- **Reason:** Operations carry intent: which fields changed, and from which version. Full state cannot tell "unchanged" from "set to the same value", and would overwrite fields the user never touched.
+- **Alternative:** State sync with a three-way merge.
+- **Better when:** History does not matter and simplicity does.
+
+## 3. Versions, not timestamps
+- **Decision:** The server assigns each record an integer version. Client timestamps are display only.
+- **Reason:** Phone clocks drift and reset. A version shows exactly what the client had seen.
+- **Alternative:** Hybrid logical clocks or version vectors.
+- **Better when:** There is no central server.
+
+## 4. Field-level conflict detection
+- **Decision:** Only overlapping edits to the same field can conflict. Overlap is derived from the log.
+- **Reason:** A record-level check alone would flag edits to unrelated fields.
+- **Alternative:** A stored version per field.
+- **Better when:** Conflict checks must be fast enough to justify a larger schema.
+
+## 5. Which fields merge or flag
+- **Decision:** Free text is last to sync wins; status may only move forward; every other field is flagged. See section 6 of the spec.
+- **Reason:** The test is whether a silent wrong value could send people or supplies to the wrong place.
+- **Alternative:** One rule for every field.
+- **Better when:** All fields carry the same risk.
+
+## 6. Absolute quantities, not deltas
+- **Decision:** `quantity_available` is a count, and overlapping counts always conflict.
+- **Reason:** A physical count is an observation. Deltas add up correctly but can go negative, and cannot express a recount.
+- **Alternative:** A ledger of deltas.
+- **Better when:** Every withdrawal is recorded at the source.
+
+## 7. No CRDT library
+- **Decision:** The sync protocol is written by hand.
+- **Reason:** CRDTs guarantee convergence, not a correct real-world answer. Some, including Automerge, do expose conflicting values, so the reason is not that they always hide them. This project needs different policies per field, a durable human review step and a central audit log, and building the sync is its purpose.
+- **Alternative:** A CRDT library such as Automerge.
+- **Better when:** People edit text together or sync peer to peer.
+
+## 8. No WebSockets
+- **Decision:** Clients pull on a timer and on events.
+- **Reason:** The network is assumed to be unreliable, so push cannot replace catch-up sync.
+- **Alternative:** Server push over WebSockets, in addition to catch-up sync.
+- **Better when:** Clients are mostly online and need live updates.
+
+## 9. Offline for a week with 500 ops
+- **Decision:** The queue goes as five ordered batches of 100, and the log is never compacted.
+- **Reason:** Finished batches stay finished if the connection drops. Unrelated edits land, overlapping ones follow the rules, and repeated conflicts on a field collapse into one.
+- **Alternative:** Compact the log and make clients that are too old resync fully.
+- **Better when:** Log size matters more than long offline periods.
+
+## 10. Soft deletes
+- **Decision:** Deleting sets a flag and keeps the row.
+- **Reason:** An offline client must learn that a record was deleted, and may hold edits to it.
+- **Alternative:** Tombstones with expiry, which force clients offline too long to resync fully.
+- **Better when:** Deleted data must eventually be removed.
+
+## 11. Transactional batches with per-op rejection
+- **Decision:** An unexpected failure rolls back the whole batch. An invalid op is rejected on its own.
+- **Reason:** A rolled-back batch is safe to retry, and an invalid op cannot block the queue.
+- **Alternative:** One transaction per op.
+- **Better when:** Batches are large enough that repeating one is expensive.
+
+## 12. One advisory lock
+- **Decision:** Every sync and resolution takes the same Postgres advisory lock.
+- **Reason:** It gives correct version checks and an ordered cursor with little code. The cost is that syncs run one at a time.
+- **Alternative:** Row locks plus a commit-safe cursor.
+- **Better when:** Many clients sync at once.
+
+## 13. What breaks at scale
+- **Decision:** Accept limits that a prototype will not reach.
+- **Reason:** At 500 concurrent clients the global lock becomes the bottleneck. At 10,000 records the first pull and the unpaginated lists slow down. These are predictions, not measurements.
+- **Alternative:** Row locks, then partitioning by region or incident; snapshots, indexed queries and list virtualization.
+- **Better when:** Measurements show either limit is close.
+
+## 14. Online-only resolution
+- **Decision:** Resolving a conflict needs a connection and an empty local queue.
+- **Reason:** It prevents conflicts about conflicts.
+- **Alternative:** Queue resolutions offline like any other operation.
+- **Better when:** Field teams without any connection must settle disputes themselves.
+
+## 15. No authentication
+- **Decision:** Names are unverified labels.
+- **Reason:** Acceptable only for a local prototype. The audit log shows claimed authors, not proven ones.
+- **Alternative:** Accounts, with the server recording the signed-in user.
+- **Better when:** Anyone other than a local demo user has access.
+
+## 16. Resolving checks the incoming op as well as the version
+- **Decision:** `/resolve` takes `expected_incoming_op_id` and returns 409 if the conflict's `incoming_op_id` has changed, for every choice.
+- **Reason:** A repeated conflict replaces the incoming value without changing the record's version. With `expected_version` alone, someone shown 5 could click "Keep Sam's value" and write a 3 they never saw. Keeping the current value is checked too, because it dismisses a value the person has not seen.
+- **Alternative:** A version number on each conflict row.
+- **Better when:** Conflicts gain other fields that can change while open.
+
+## 17. A device's later edit closes its own conflict
+- **Decision:** If a later update from the same device to the same field is applied or agrees with the current value, its open conflict becomes `superseded_by_edit`.
+- **Reason:** The author has moved on, so offering the old value could restore something nobody still claims. An overlapping stale quantity always conflicts, so only an edit made after seeing the server's value can close a quantity conflict. `deleted` conflicts are excluded because restoring or removing a whole record needs a human.
+- **Alternative:** Leave every conflict open for a human.
+- **Better when:** Every disagreement must be signed off.

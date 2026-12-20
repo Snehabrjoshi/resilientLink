@@ -95,7 +95,7 @@ Do not add a CRDT library, PouchDB, CouchDB or a sync framework.
 ### Server tables
 - **requests**, **supplies**: current state.
 - **operations**: append-only log and idempotency table, with `op_id` as primary key. Stores the operation plus `received_at`, `outcome`, `field_changes` (`{field: {from, to}}`), `result_version` (null if the record did not change), the stored `result` JSON, and `resolves_conflict_id` (nullable). Never compacted.
-- **conflicts**: `id, entity, entity_id, field, base_value, incoming_value, incoming_op_id, incoming_actor, incoming_device_id, current_op_id, status, resolution, resolved_by, resolved_op_id, created_at, resolved_at`. `status` is `open`, `resolved` or `superseded_by_delete`. A partial unique index allows one open conflict per `(entity, entity_id, field, incoming_device_id)`.
+- **conflicts**: `id, entity, entity_id, field, base_value, incoming_value, incoming_op_id, incoming_actor, incoming_device_id, current_op_id, status, resolution, resolved_by, resolved_op_id, created_at, resolved_at`. `status` is `open`, `resolved`, `superseded_by_delete` or `superseded_by_edit`. For `superseded_by_edit`, `resolved_op_id` is the update that closed the conflict and `resolved_at` is set; `resolution` and `resolved_by` stay null, because nobody made a choice. A partial unique index allows one open conflict per `(entity, entity_id, field, incoming_device_id)`.
 - **changes**: `seq` (bigserial), `entity` (`request`, `supply` or `conflict`), `entity_id`. This is the feed that the sync cursor reads.
 
 ## 5. Sync protocol
@@ -141,8 +141,9 @@ Validate the request envelope strictly, but validate each op separately, so that
 4. Find **foreign changes**: the fields in `field_changes` of operations on this record with `result_version > base_version` and a **different device_id**.
 5. Apply each payload field with no foreign change.
 6. For each field with a foreign change, use the rules in section 6.
-7. If anything changed, increment the version **once**.
-8. Write the operation row, any conflict rows and the `changes` rows.
+7. For an `update`, close this device's open conflicts on any payload field that was applied or already matched, as described under "Conflicts closed by a later edit".
+8. If anything changed, increment the version **once**.
+9. Write the operation row, any conflict rows and the `changes` rows. Every conflict that was created, updated or closed gets a `changes` row, even if the record itself did not change.
 
 The device's own writes are excluded in step 4 because several offline edits to one record all carry the same `base_version`. Without this, the second would conflict with the first.
 
@@ -151,6 +152,16 @@ The device's own writes are excluded in step 4 because several offline edits to 
 ### Repeated conflicts
 
 If the same device already has an open conflict on that field, update that row with the newer incoming value, op, actor and base value. Each operation stays in the log, and its stored result references the conflict, so nothing disappears.
+
+### Conflicts closed by a later edit
+
+If a device has an open conflict on a field, and a later `update` from that **same device** to that field is applied or agrees with the current value, the conflict becomes `superseded_by_edit`. Its author has moved on, so the old incoming value must not stay on offer.
+
+- `resolved_op_id` is the operation that closed it. The `changes` row tells every client.
+- If the later edit conflicts again, the open row is updated instead, as above.
+- Open conflicts from other devices on the same field stay open.
+- `deleted` conflicts are never closed this way. They stay open for a human, or close as `superseded_by_delete`.
+- Only `update` operations do this, not `resolve` operations.
 
 ## 6. Conflict rules
 
@@ -166,6 +177,8 @@ These apply only when the same field has a foreign change. Edits to different fi
 | kind, coords | Flag if different | A wrong type or pin sends the wrong help or the wrong place |
 
 Except for quantity, equal values are agreement and create no conflict.
+
+When an update is applied or agrees, it also closes the same device's open conflict on that field, if there is one (section 5). This covers every flagged field, including quantity. An overlapping stale quantity still always conflicts, even when equal, so only a quantity edit made after seeing the server's value can close one.
 
 **Status order:** `open` (0) → `assigned` (1) → `fulfilled` or `cancelled` (2). A stale change is forward only if its rank is higher. `fulfilled` versus `cancelled` is flagged. A non-stale edit may move in any direction, because reopening a request deliberately is allowed.
 
@@ -188,14 +201,19 @@ Put all of section 6 in one pure Python module with no database access.
 ```
 GET  /conflicts?status=open
 POST /conflicts/{id}/resolve
-     { op_id, device_id, actor, choice, value?, expected_version }
+     { op_id, device_id, actor, choice, value?, expected_version,
+       expected_incoming_op_id }
 GET  /audit/{entity}/{id}
 ```
 
 - `choice` is `incoming`, `current` or `custom`. Custom values are validated, and are not offered for `deleted` conflicts.
 - On a stale delete, `incoming` deletes the record. On an edit to a deleted record, `incoming` restores it and applies the stored payload.
 - Resolving writes an operation of type `resolve`, using the same log, lock and versioning. The version increases only if the record changes.
-- A repeated `op_id` returns the earlier result. If the record is no longer at `expected_version`, or someone else already resolved the conflict, return 409 and let the client reload.
+- A repeated `op_id` returns the earlier result; this is checked first. Otherwise, return 409 and let the client reload if any of these is true, whatever the `choice`:
+  - the conflict is no longer `open`, however it was closed
+  - the record is no longer at `expected_version`
+  - the conflict's `incoming_op_id` is no longer `expected_incoming_op_id`
+- `expected_incoming_op_id` is the `incoming_op_id` the person was shown. It is needed because a repeated conflict replaces the incoming value without changing the record's version, so `expected_version` alone would let someone decide on a value they never saw.
 - Until resolved, the record keeps its current server value.
 - **Resolution requires a connection and an empty local queue.** Otherwise the buttons are disabled with a short explanation. This avoids conflicts about conflicts.
 
@@ -231,7 +249,7 @@ Do not use the Background Sync API, as browser support is uneven.
 - Map with two pin types; tapping the map sets coordinates, and typed coordinates work offline
 - Usable on a phone, with keyboard access, visible labels, and states not shown by color alone
 
-The audit timeline shows every operation with its actor, device, client time, server time, outcome and before/after values. For conflicts, it shows the choice made and by whom.
+The audit timeline shows every operation with its actor, device, client time, server time, outcome and before/after values. For conflicts, it shows the choice made and by whom, or the later edit or delete that closed it.
 
 The interface shows only things that work. No "coming soon" and no mocked data.
 
@@ -252,10 +270,13 @@ The interface shows only things that work. No "coming soon" and no mocked data.
 8. Two truly concurrent threads syncing conflicting edits produce one applied and one conflicted result
 9. A client pulling during a slow concurrent write never misses a change
 10. Resolving with a stale `expected_version` returns 409
+11. A conflict whose incoming value changes while someone has it open returns 409 for `incoming`, `current` and `custom`, and changes nothing
+12. A conflict closed by agreement becomes `superseded_by_edit`, reaches other clients through the feed, and returns 409 if resolved
+13. A conflict closed by a later applied edit, using quantity, does the same; a stale equal quantity does not close it
 
 ### Randomized partition suite
 - 200 trials, 3 simulated clients each, through the HTTP API against real Postgres
-- Random creates, edits, deletes, offline periods, sync order and conflict resolutions
+- Random creates, edits, deletes, offline periods, sync order and conflict resolutions. Resolutions send the `expected_version` and `expected_incoming_op_id` that the client last saw, so some correctly return 409
 - Two failure modes: request lost **before** the server sees it, and response lost **after** commit
 - Trial seed = `20261219 + trial number`. All randomness, uuids included, comes from it. A failure prints the seed and the command to rerun that trial
 - Each trial ends with every client online and syncing until all queues are empty, then checks:
@@ -370,3 +391,5 @@ Create `DECISIONS.md` from this section. For each entry give the decision, the r
 13. **What breaks at scale.** At 500 concurrent clients, the global lock becomes the bottleneck and syncs queue up; move to row locks, then partition by region or incident. At 10,000 records, the first pull and unpaginated client lists slow down; add snapshots, indexed queries and list virtualization. These are predictions, so do not attach numbers unless measured.
 14. **Online-only resolution.** It prevents conflicts about conflicts. *Better when:* field teams without any connection must settle disputes themselves.
 15. **No authentication.** Names are unverified labels, so the audit log shows claimed authors, not proven ones. This is acceptable only for a local prototype.
+16. **Resolving checks the incoming op as well as the version.** A repeated conflict replaces the incoming value without changing the record, so the version alone cannot show that the conflict moved on. *Alternative:* a version number on each conflict row, which is better if conflicts gain other editable fields.
+17. **A device's later edit closes its own conflict.** Once an author agrees with the current value or makes an informed new edit, the old value is no longer anyone's claim. Deletes are excluded because restoring or removing a whole record needs a human. *Alternative:* leave every conflict for a human, which is better when each disagreement must be signed off.
