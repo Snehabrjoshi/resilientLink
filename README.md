@@ -111,6 +111,10 @@ Until someone resolves a conflict, the record keeps the server's value.
 - Every sync takes the same lock, so many busy clients would queue behind each other.
 - Lists and the first sync are not paged on screen, so thousands of records would be slow.
 
-## Roadmap
+## What I'd build next
 
-Not built: roles and permissions, login, matching resources to requests, WebSockets, PostGIS, FEMA data, the USGS earthquake layer, shelters and volunteers as record types, photos, multi-tenancy, public hosting, offline conflict resolution, and detecting duplicate people.
+- **Matching supplies to requests.** The app lists what is needed and what is available, but someone still has to connect the two by hand, and that is where time is lost.
+- **Sharing out supplies before going offline.** Giving each team its own share of the cots would prevent over-promising, which today is only found after sync.
+- **Accounts and roles.** Anyone can type any name today, so the history cannot prove who made a change, and nobody can be kept from making one.
+- **Detecting duplicate people.** Two volunteers who log the same family create two records, so the need is counted twice and help may be sent twice.
+- **Resolving conflicts offline.** Teams without a connection for days cannot settle a disagreement today, even when the people involved are standing together.
