@@ -1,14 +1,14 @@
 # ResilientLink: build specification
 
-This file is the source of truth. It replaces the original project brief, and where the two differ, this file wins. Every design decision is already made. If something here is impossible or contradicts itself, stop and say so rather than quietly choosing differently.
+This file is the source of truth for how the project should behave. When the code and this file disagree, one of them needs to be corrected. The reasons behind the design are in [DECISIONS.md](DECISIONS.md).
 
 ## 1. What this is
 
 A shared logbook for disaster responders. It works fully offline and reconciles when connectivity returns. Retries never create duplicates, stale edits never silently overwrite safety-relevant fields, and real conflicts go to a human.
 
-It is a **portfolio prototype** demonstrating offline-first sync and conflict handling. It is not a deployable emergency system, and the README must say so near the top.
+It is a **portfolio prototype** demonstrating offline-first sync and conflict handling. It is not a deployable emergency system, and the README says so near the top.
 
-The owner must be able to defend every decision in an interview. Prefer plain, readable code over clever code.
+The code favors plain, readable solutions over clever ones, and every design decision is documented with its alternatives.
 
 ### Claims we make, and their limits
 
@@ -30,14 +30,11 @@ The owner must be able to defend every decision in an interview. Prefer plain, r
 5. Randomized partition test suite, the most important deliverable
 6. Leaflet map with request and supply pins
 
-### Do not build (README roadmap only)
+### Out of scope (README roadmap only)
 Roles and permissions; login; resource-allocation matching; WebSockets; PostGIS; FEMA data; USGS earthquake layer; shelters or volunteers as record types; photos; multi-tenancy; public hosting; offline conflict resolution; duplicate-person detection.
 
-### If time runs short, cut in this order
-1. Map
-2. List filters
-
-Never cut the partition suite, the conflict screen or the audit history. Remove a cut feature from the interface and README entirely.
+### Priorities
+The partition suite, the conflict screen and the audit history are essential. The map and the list filters are optional, and the map is the less important of the two. A feature that is left out does not appear in the interface or the README.
 
 ## 3. Stack
 
@@ -54,7 +51,7 @@ Never cut the partition suite, the conflict screen or the audit history. Remove 
 
 Use current stable versions and commit lockfiles. Tests run against real Postgres, never SQLite. Bind all ports to `127.0.0.1`. Proxy API calls through Vite in both dev and preview modes, so no CORS setup is needed.
 
-Do not add a CRDT library, PouchDB, CouchDB or a sync framework.
+The project does not use a CRDT library, PouchDB, CouchDB or a sync framework.
 
 ## 4. Data model
 
@@ -199,7 +196,7 @@ When an update is applied or agrees, it also closes the same device's open confl
 
 Applying a delete marks the record's open conflicts `superseded_by_delete`. Deletes are always soft.
 
-Put all of section 6 in one pure Python module with no database access.
+All of section 6 is implemented in one pure Python module with no database access.
 
 ## 7. Conflict resolution
 
@@ -233,7 +230,7 @@ The screen shows the field, the **starting value**, the incoming value and the c
 - `rejected`: rejected operations with reasons; the user can view and dismiss them
 - `meta`: device_id, actor name, cursor
 
-**What the user sees is always `serverRecords` + pending `ops`**, computed by a pure function. Never write unsynced edits into `serverRecords`, or a pull could overwrite them.
+**What the user sees is always `serverRecords` + pending `ops`**, computed by a pure function. Unsynced edits are never written into `serverRecords`, because a pull could overwrite them.
 
 ### Sync loop
 1. Use the Web Locks API so only one tab syncs at a time.
@@ -244,7 +241,7 @@ The screen shows the field, the **starting value**, the incoming value and the c
 
 Trigger on the browser `online` event, on app load, after a local edit, every 15 seconds while the page is open, and from a "Sync now" button. Treat `navigator.onLine` only as a hint; a successful response is the real test. On a network failure or 5xx, back off exponentially with jitter from 1 to 60 seconds. "Sync now" skips the wait.
 
-Do not use the Background Sync API, as browser support is uneven.
+The Background Sync API is not used, because browser support is uneven.
 
 ### Interface
 - First run asks for a name, and states that names are not verified
@@ -256,7 +253,7 @@ Do not use the Background Sync API, as browser support is uneven.
 
 The audit timeline shows every operation with its actor, device, client time, server time, outcome and before/after values. For conflicts, it shows the choice made and by whom, or the later edit or delete that closed it.
 
-The interface shows only things that work. No "coming soon" and no mocked data.
+The interface shows only things that work, with no placeholders or mocked data.
 
 ## 9. Tests
 
@@ -341,7 +338,7 @@ Scaffold and service worker first, verified on the **production build**, then sc
 **Done when:** with the network off, records can be created and edited, survive a reload and a browser restart, and show as pending.
 
 ### M2: sync and proof
-Migrations, pure rules with unit tests, engine, endpoints, integration tests, partition suite, mutation check, then the client sync loop. Build the partition suite here, not at the end.
+Migrations, pure rules with unit tests, engine, endpoints, integration tests, partition suite, mutation check, then the client sync loop. The partition suite belongs to this milestone, so that sync is proven before the resolution screen is built on it.
 
 **Done when:** `make test`, `make partition` and `make mutation-check` pass, and two separate browser profiles with conflicting quantity edits produce a conflict rather than an overwrite.
 
@@ -361,7 +358,7 @@ Use two **separate browser profiles** or isolated contexts. Two ordinary windows
 6. Open the conflict screen, which shows the starting value, both values and both authors. Resolve both.
 7. Open the history, which shows every step including the resolutions.
 
-Record the demo from this Playwright run if practical. If no recording can be made, say so and leave it out; never add a placeholder or staged image.
+The demo recording is made from this Playwright run. It is never staged.
 
 ## 12. README requirements
 
@@ -375,11 +372,11 @@ In this order:
 7. What breaks and why, including every limit in section 1
 8. Roadmap from section 2
 
-Every number must come from a command that was run. Never write a result before seeing it.
+Every number comes from a command that was run.
 
-## 13. Decisions and their defenses
+## 13. Design decisions
 
-Create `DECISIONS.md` from this section. For each entry give the decision, the reason, the real alternative, and when the alternative would be better. Add file references as the code appears.
+A summary. [DECISIONS.md](DECISIONS.md) covers each entry in full, with the reason, the alternative, when that alternative would be better, and references to the code.
 
 1. **Client-generated uuids and op_id.** An offline volunteer needs an id immediately. `op_id` makes retries safe when the response is lost, because the server returns the stored result. *Alternative:* server ids with temporary local ids, which need remapping.
 2. **Operation log, not full-state sync.** Operations carry intent: which fields changed and from which version. Full state cannot tell "unchanged" from "set to the same value", and would overwrite fields the user never touched. *Alternative:* state sync with a three-way merge, which is simpler when history does not matter.
@@ -393,7 +390,7 @@ Create `DECISIONS.md` from this section. For each entry give the decision, the r
 10. **Soft deletes.** An offline client must learn that a record was deleted, and may hold edits to it. *Alternative:* tombstones with expiry, which force clients offline too long to resync fully.
 11. **Transactional batches with per-op rejection.** Unexpected failures roll back everything. Invalid ops are rejected individually so they cannot block the queue.
 12. **One advisory lock.** It gives correct version checks and an ordered cursor with little code. The cost is that syncs run one at a time. *Alternative:* row locks plus a commit-safe cursor.
-13. **What breaks at scale.** At 500 concurrent clients, the global lock becomes the bottleneck and syncs queue up; move to row locks, then partition by region or incident. At 10,000 records, the first pull and unpaginated client lists slow down; add snapshots, indexed queries and list virtualization. These are predictions, so do not attach numbers unless measured.
+13. **What breaks at scale.** At 500 concurrent clients, the global lock becomes the bottleneck and syncs queue up; move to row locks, then partition by region or incident. At 10,000 records, the first pull and unpaginated client lists slow down; add snapshots, indexed queries and list virtualization. These are predictions, not measurements.
 14. **Online-only resolution.** It prevents conflicts about conflicts. *Better when:* field teams without any connection must settle disputes themselves.
 15. **No authentication.** Names are unverified labels, so the audit log shows claimed authors, not proven ones. This is acceptable only for a local prototype.
 16. **Resolving checks the incoming op as well as the version.** A repeated conflict replaces the incoming value without changing the record, so the version alone cannot show that the conflict moved on. *Alternative:* a version number on each conflict row, which is better if conflicts gain other editable fields.

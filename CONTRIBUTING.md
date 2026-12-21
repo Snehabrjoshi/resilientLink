@@ -26,10 +26,9 @@ If port 5433 is taken, set `DB_PORT` for every command, for example `DB_PORT=543
 
 ## Rules
 
-- **[SPEC.md](SPEC.md) is the source of truth.** If a change would contradict it, or it turns out to be impossible or inconsistent, raise that before writing code.
-- **Prefer plain, readable code.** Every decision should be one you can explain and defend.
+- **[SPEC.md](SPEC.md) is the source of truth.** Open an issue before making a change that would contradict it, and update the spec with the code.
+- **Prefer plain, readable code over clever code.** Record design decisions, with their alternatives, in [DECISIONS.md](DECISIONS.md), and keep its file references current.
 - **The interface shows only things that work.** No placeholders and no mocked data.
 - **Never write unsynced edits into `serverRecords`.** It holds only the last copy received from the server. What the user sees is computed in [view.ts](client/src/domain/view.ts).
 - **Report only measured results.** Every test result or number in the README or a pull request must come from a command that was actually run.
-- **Keep [DECISIONS.md](DECISIONS.md) current.** Add file references to it as code appears.
-- **Tests never use port 4173, port 8000 or the `resilientlink` database.** Those belong to the demo, and a browser open on 4173 may hold real unsynced changes. The tests use their own ports, databases whose names end in `_test`, and the `dist-e2e` build folder.
+- **Tests never touch the demo's data.** They use their own ports, databases whose names end in `_test`, and the `dist-e2e` build folder.
