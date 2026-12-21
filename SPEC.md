@@ -30,7 +30,7 @@ The code favors plain, readable solutions over clever ones, and every design dec
 5. Randomized partition test suite, the most important deliverable
 6. Leaflet map with request and supply pins
 
-### Out of scope (README roadmap only)
+### Out of scope
 Roles and permissions; login; resource-allocation matching; WebSockets; PostGIS; FEMA data; USGS earthquake layer; shelters or volunteers as record types; photos; multi-tenancy; public hosting; offline conflict resolution; duplicate-person detection.
 
 ### Priorities
@@ -370,7 +370,7 @@ In this order:
 5. How sync works, with one diagram
 6. Conflict rules table
 7. What breaks and why, including every limit in section 1
-8. Roadmap from section 2
+8. What to build next: a short selection, mostly from the out-of-scope list in section 2
 
 Every number comes from a command that was run.
 
